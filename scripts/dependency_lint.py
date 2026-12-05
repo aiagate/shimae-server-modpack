@@ -37,14 +37,14 @@ def read_entry(archive, name, limit=2 * 1024**2):
     return archive.read(info)
 
 
-def implementation_version(archive, names):
+def manifest_attribute(archive, names, key, default=''):
     if MANIFEST not in names:
-        return '0.0NONE'
+        return default
     # Only the main manifest section counts; continuation lines start with space.
     manifest = read_entry(archive, MANIFEST).replace(b'\r\n', b'\n').replace(b'\r', b'\n')
     main = manifest.split(b'\n\n', 1)[0].replace(b'\n ', b'')
     return next((line.partition(b': ')[2].decode('utf-8') for line in main.split(b'\n')
-                 if line.lower().startswith(b'implementation-version: ')), '0.0NONE')
+                 if line.lower().startswith(key + b': ')), default)
 
 
 def inspect_jar(stream, nested=False, depth=0, jarjar=None):
@@ -57,7 +57,7 @@ def inspect_jar(stream, nested=False, depth=0, jarjar=None):
             data = tomllib.loads(read_entry(archive, TOML).decode('utf-8-sig'))
             for mod in data['mods']:
                 mod_id = mod['modId']
-                version = mod.get('version', '1').replace('${file.jarVersion}', implementation_version(archive, names))
+                version = mod.get('version', '1').replace('${file.jarVersion}', manifest_attribute(archive, names, b'implementation-version', '0.0NONE'))
                 if not re.fullmatch(r'[0-9][^\r\n\t$]*', version):
                     raise ValueError(f'Unresolved version for {mod_id}: {version!r}')
                 dependencies = []
@@ -70,7 +70,7 @@ def inspect_jar(stream, nested=False, depth=0, jarjar=None):
                     dependencies.append([item['modId'], kind, side, item.get('versionRange', ' ')])
                 mods.append({'id': mod_id, 'version': version, 'nested': nested, 'deps': dependencies,
                              **({'jarjar': jarjar} if jarjar else {})})
-        elif not nested:
+        elif not nested and not (JARJAR in names and manifest_attribute(archive, names, b'fmlmodtype').upper() == 'GAMELIBRARY'):
             raise ValueError(f'Missing {TOML} in pinned JAR')
         if JARJAR in names:
             entries = json.loads(read_entry(archive, JARJAR))['jars']

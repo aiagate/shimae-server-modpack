@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Minecraft 1.21.1 / NeoForge 21.1.266 向けに、両側共通の MOD 36件とクライアント専用の MOD 2件を更新。Create Aeronautics 1.3.3、Distant Horizons 3.4.0、JEI 19.76.1.484 などを収録。
+- Let It Walk! を 1.0.0 に更新。両側に必須依存の DashPanels 2.1 と、JEI 用の MezzConfig 0.7.1 を追加。上書き更新時は各 MOD の旧版 JAR を退避し、クライアントとサーバーの構成を揃えてください。
+- Clutter No More は 3.1.4 でも Domum Ornamentum 1.0.231 と競合するため、両側で 3.1.1 を継続。
+- DashPanels 2.1 が Fancy Tab Sections 6.0 経由で同梱する wdUtils 1.2 に、宣言された Access Transformer ファイルが欠落しています。公式 JAR のままで専用サーバーの起動、操作卓の設置、ワールドの保存を確認済みです。
 - クライアントとサーバーで Tracks+ を Bits ’n’ Tracks Community Edition 3.0.4 に置換。Bits ’n’ Bobs を 2.3.5 に更新し、Azimuth API 1.4.10 と Strut Your Stuff 1.3.1 を追加。
 - Bits ’n’ Bobs 2.3.5 と競合する TFMG 1.2.0、および TFMG の Sable 連携を除外。既存ワールド向けに Remap IDs 2.1.0 と TFMG の自然生成ブロック14種の置換設定を追加。
 

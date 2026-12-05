@@ -25,6 +25,15 @@ def mod(mod_id, version, extra='', /, **entries: str | bytes):
 
 
 class DependencyLintTest(unittest.TestCase):
+    def test_gamelibrary_wrapper_exposes_bundled_mod(self):
+        path = 'META-INF/jarjar/library.jar'
+        entries = {lint.JARJAR: json.dumps({'jars': [{'path': path}]}), path: mod('library', '1')}
+        with self.assertRaisesRegex(ValueError, 'Missing'):
+            lint.inspect_jar(io.BytesIO(jar(**entries)))
+        entries[lint.MANIFEST] = 'Manifest-Version: 1.0\r\nFMLModType: GAMELIBRARY\r\n'
+        mods = lint.inspect_jar(io.BytesIO(jar(**entries)))
+        self.assertEqual([(item['id'], item['nested']) for item in mods], [('library', True)])
+
     def test_installed_optional_dependency_is_checked_on_both_sides(self):
         clutter = mod('clutternomore', '3.1.3+1.21.1', '''
 [[dependencies.clutternomore]]
