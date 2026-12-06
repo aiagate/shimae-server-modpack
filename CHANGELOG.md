@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - Minecraft 1.21.1 / NeoForge 21.1.266 向けに、両側共通の MOD 36件とクライアント専用の MOD 2件を更新。Create Aeronautics 1.3.3、Distant Horizons 3.4.0、JEI 19.76.1.484 などを収録。
 - Let It Walk! を 1.0.0 に更新。両側に必須依存の DashPanels 2.1 と、JEI 用の MezzConfig 0.7.1 を追加。上書き更新時は各 MOD の旧版 JAR を退避し、クライアントとサーバーの構成を揃えてください。
