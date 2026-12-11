@@ -1,0 +1,8 @@
+{
+  "remaps": [
+    { "source": "createcoasters:boost_block", "target": "minecraft:air", "types": ["block"] },
+    { "source": "createcoasters:speed_block", "target": "minecraft:air", "types": ["block"] },
+    { "source": "createcoasters:lock_block", "target": "minecraft:air", "types": ["block"] },
+    { "source": "createcoasters:hands_up_block", "target": "minecraft:air", "types": ["block"] }
+  ]
+}

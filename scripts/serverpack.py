@@ -94,6 +94,12 @@ the standard itzg AUTO_CURSEFORGE installer, not a custom downloader.
 5. Check logs before connecting with the matching client. Set port, memory and
    host paths for your environment.
 
+When updating an installation that has Create Coasters, stop the server and
+back up the world. Move mods/createcoasters-2.0.jar and the obsolete recipe
+pack config/openloader/packs/shimae_coasters/ out of BOTH installations.
+Keep Create: Coasters Simulated and Create Big Cannons. Test with a world copy:
+Remap IDs replaces placed Create Coasters blocks with air as chunks load.
+
 For 0.1.0, Minecraft 1.21.1 / NeoForge 21.1.266 and 197 server references
 are pinned. Match the 210-reference client. Clutter No More is pinned to 3.1.1
 on both sides to avoid the Domum Ornamentum 1.0.231 version rejection. All

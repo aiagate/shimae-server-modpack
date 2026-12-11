@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- Create Big Cannons の `pitch_contraption` から降りる際のクラッシュを回避するため、クライアント・サーバーの両方から Create Coasters 2.0 と専用レシピを除外しました。Create Big Cannons と、別 MOD の Create: Coasters Simulated は維持します。
+- 上書き更新では、サーバーを停止してワールドをバックアップし、両側の `mods/createcoasters-2.0.jar` と `config/openloader/packs/shimae_coasters/` を退避してください。まずワールドのコピーで降車を確認してください。旧 Create Coasters の設置済みブロック4種は、チャンク読み込み時に [Remap IDs の設定](pack/overrides/config/remapids/remaps/createcoasters.json)で空気に置換されます。アイテムやブロックエンティティのデータは移行しません。
+
 ## 0.1.2
 
 - Minecraft 1.21.1 / NeoForge 21.1.266 向けに、両側共通の MOD 36件とクライアント専用の MOD 2件を更新。Create Aeronautics 1.3.3、Distant Horizons 3.4.0、JEI 19.76.1.484 などを収録。
