@@ -1,0 +1,9 @@
+# Balance the fight for Apotheosis players working toward Summit.
+"Health (default: 600.0)" = 300.0
+"Wither Skull Damage (default: 16.0)" = 8.0
+"Wither Skull Explosion Damage (default: 12.0)" = 8.0
+"Dangerous Wither Skull Damage (default: 22.0)" = 10.0
+"Dangerous Wither Skull Explosion Damage (default: 18.0)" = 12.0
+"Laser Damage (default: 3.0)" = 2.0
+"Charge Damage (default: 30.0)" = 15.0
+"Charge Disable Shield Time (in ticks, default: 400)" = 100
