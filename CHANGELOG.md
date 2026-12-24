@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4
+
+- TaCZ 1.2.0-hotfix2 と Apotheosis Modern Ragnarok 8.1.1 を追加。Create の機械式クラフターで 9mm、5.56×45mm、7.62×39mm、12ゲージの弾薬を製造できます。
+- Create Armorer 1.2.0.2 と Create: Immersive Tacz Integration 1.7 を追加。両側の `tacz/` にガンパックを同梱します。別版を手動で導入している場合は旧版を退避してください。現行のガンパックにない装備のレシピ4件は無効化しています。
+- Create Stuff 'N Additions 2.1.5a と Create Diesel Generators 1.3.16 を追加。
+- Wither Reincarnated のウィザーの体力を600から300に変更し、各攻撃のダメージと盾の無効時間を引き下げました。
+
 ## 0.1.3
 
 - Create Big Cannons の `pitch_contraption` から降りる際のクラッシュを回避するため、クライアント・サーバーの両方から Create Coasters 2.0 と専用レシピを除外しました。Create Big Cannons と、別 MOD の Create: Coasters Simulated は維持します。
