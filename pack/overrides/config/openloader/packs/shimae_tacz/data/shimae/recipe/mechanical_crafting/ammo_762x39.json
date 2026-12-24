@@ -1,0 +1,29 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "G": {
+      "tag": "c:gunpowders"
+    }
+  },
+  "pattern": [
+    "CCCCC",
+    "CGGGC",
+    "CCCCC",
+    " CCC "
+  ],
+  "result": {
+    "id": "tacz:ammo",
+    "count": 35,
+    "components": {
+      "minecraft:custom_data": {
+        "AmmoId": "tacz:762x39"
+      }
+    }
+  },
+  "show_notification": false
+}

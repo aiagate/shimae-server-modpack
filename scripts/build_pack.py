@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
+from urllib.request import urlopen
 
 import pack_io as pack
 import pack_validation as r
@@ -18,6 +19,8 @@ import pack_validation as r
 MODULE='v0.0.0-20260218225342-dfd8b68a4796'
 MODULE_SUM='h1:e6WSGD9fo7V8sbxGNOZiBHX6HnlBezOcQxVBZD6R0fM='
 GO_VERSION='1.27.2'
+ARMORER_URL = 'https://mediafilez.forgecdn.net/files/9931/517/Create-Armorer-v1.2.0.2-for120.zip'
+IMMERSIVE_TACZ = 1152431
 
 
 def digest(blob): return hashlib.sha256(blob).hexdigest()
@@ -50,6 +53,10 @@ def load_inputs(root=Path('pack')):
     r.need(migration['schema_version']==1 and migration['module_version']==MODULE and
         migration['go_version']==GO_VERSION,'builder pin differs')
     hashes={n:digest(b) for n,b in overrides.items()}
+    if IMMERSIVE_TACZ in refs['client']:
+        r.need(IMMERSIVE_TACZ in refs['server'] and r.ARMORER_PATH not in overrides,
+               'Create Armorer requires shared integration and a build-time download')
+        hashes[r.ARMORER_PATH] = r.ARMORER_SHA256
     source_sha=digest(json.dumps({'metadata':meta,'refs':refs,'overrides':hashes},sort_keys=True).encode())
     cfg=runtime_config(meta,'0'*64)
     r.config_check(cfg)
@@ -77,6 +84,13 @@ def verify_tool(binary,go='go'):
 def stage(root,meta,refs,overrides):
     for name,blob in overrides.items():
         path=root/name.removeprefix('overrides/'); path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(blob)
+    if IMMERSIVE_TACZ in refs['client']:
+        with urlopen(ARMORER_URL, timeout=60) as response:
+            data = response.read(r.MAX_ENTRY + 1)
+        r.need(digest(data) == r.ARMORER_SHA256, 'Unexpected Create Armorer download')
+        target = root/r.ARMORER_PATH.removeprefix('overrides/')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
     (root/'mods').mkdir(exist_ok=True)
     for pid,f in refs['client'].items():
         side='both' if pid in refs['server'] else 'client'
@@ -112,7 +126,10 @@ def verify_client(client,receipt,inputs):
         r.need(manifest['name']==meta['name'] and manifest['version']==meta['version'] and
             manifest['author']==meta['author'],'generated identity differs')
         names={n for n in archive.namelist() if not n.endswith('/')}
-        r.need(names==set(overrides)|{'manifest.json','modlist.html'},'unexpected generated entry')
+        expected_names = set(overrides) | {'manifest.json', 'modlist.html'}
+        if IMMERSIVE_TACZ in refs['client']:
+            expected_names.add(r.ARMORER_PATH)
+        r.need(names==expected_names,'unexpected generated entry')
         for n,expected in overrides.items():
             r.need(not pack.UNWANTED.search(n) and archive.read(n)==expected,'generated settings differ/unwanted state')
         r.need(receipt.get('schema_version')==1 and receipt.get('exporter')=='packwiz' and

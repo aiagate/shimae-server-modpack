@@ -12,6 +12,9 @@ MAX_ZIP = 90 * 1024 * 1024  # Repository policy, not a CurseForge API limit.
 MAX_TOTAL = 256 * 1024 * 1024
 MAX_ENTRY = 32 * 1024 * 1024
 MAX_ENTRIES = 10000
+# Only the original, pinned Koei gun pack may be embedded as a nested archive.
+ARMORER_PATH = 'overrides/tacz/Create-Armorer-v1.2.0.2-for120.zip'
+ARMORER_SHA256 = '59a172c1c98858c62c516b1eee2fca3f94f87d933b1d71808dfe23effcc977e1'
 REVIEWED_COMMENTS_PATH = Path(__file__).with_name('reviewed_comments.json')
 DENIED = {'saves', 'world', 'worlds', 'logs', 'crash-reports', 'screenshots',
           'backups', 'options.txt', 'optionsof.txt', 'servers.dat', 'servers.dat_old',
@@ -123,6 +126,10 @@ def validate(blob, config):
                  entry.file_size <= max(entry.compress_size, 1) * 200, 'ZIP entry size/ratio limit')
             need(parts[0] == 'overrides' or name in ('manifest.json', 'modlist.html'),
                  'ZIP must have manifest.json, optional modlist.html, and overrides only')
+            if name == ARMORER_PATH:
+                need(hashlib.sha256(archive.read(entry)).hexdigest() == ARMORER_SHA256,
+                     'Create Armorer archive differs from the reviewed file')
+                continue
             lower = [p.casefold() for p in parts]
             need(not any(p in DENIED or p.startswith('.') or
                          p.endswith(('.pem', '.key', '.log', '.mca', '.jar', '.zip', '.7z'))

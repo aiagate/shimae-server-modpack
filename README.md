@@ -22,6 +22,12 @@ Minecraft 1.21.1 向けの Modpack です。クライアント用の CurseForge 
 
 配布 ZIP に MOD JAR、world、接続先、認証情報は含めません。サーバーの manifest はクライアントと同一で、Compose がクライアント専用 MOD を除外します。
 
+### Create Armorer
+
+[Create Armorer v1.2.0.2（Koei）](https://www.curseforge.com/minecraft/customization/tacz-create-armorer-koei/files/9931517) はビルド時に SHA-256 を照合し、原本のまま両側の `tacz/` に配置します。手動での追加や展開は不要です。既に別版を入れている場合は旧版を退避してください。原本内のライセンス表記は [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/) です。
+
+Create: Immersive Tacz Integration 1.7 のうち、現行ガンパックに存在しない装備を出力する4レシピ（旧近接武器と流体パイプ製アタッチメント3種）は OpenLoader で無効化しています。更新時はガンパックの `data/create_armorer/index/` と照合してください。
+
 ## 開発
 
 [uv](https://docs.astral.sh/uv/getting-started/installation/) をインストールし、リポジトリのルートで実行してください。uv が Python 3.14 と仮想環境を用意します。

@@ -10,3 +10,8 @@ and each original project's license for those terms.
 
 The export distributes CurseForge content references rather than mod or shader
 JARs. MIT does not grant additional rights over those referenced projects.
+
+[TaCZ] Create Armorer by Koei, distributed unchanged.
+CurseForge project 1092101, file 9931517 (tacz-create-armorer-koei).
+The author's gunpack_info.json specifies CC BY-NC-ND 4.0.
+License: creativecommons.org/licenses/by-nc-nd/4.0/

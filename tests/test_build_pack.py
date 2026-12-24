@@ -1,5 +1,6 @@
 """Synthetic source/exports; publication and compiler are mocked here."""
 import copy
+import io
 import json
 import sys
 import tempfile
@@ -11,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import build_pack as n
 import pack_validation
+import serverpack
 
 
 class NativePackTests(unittest.TestCase):
@@ -54,6 +56,27 @@ class NativePackTests(unittest.TestCase):
     def test_secret_or_jar_cannot_enter_generated_client(self):
         client,receipt,inputs=self.export(extra={'overrides/mods/not-a-real.jar':b'test'})
         with self.assertRaises(pack_validation.Invalid):n.verify_client(client,receipt,inputs)
+    def test_armorer_is_pinned_and_copied_to_server(self):
+        self.refs.insert(0, {'projectID': n.IMMERSIVE_TACZ, 'fileID': 9684241, 'required': True})
+        for side in ('client', 'server'):
+            (self.root/f'{side}.refs.json').write_text(json.dumps({'files': self.refs}))
+        data = b'PK\x00synthetic gunpack'
+        with patch.object(pack_validation, 'ARMORER_SHA256', n.digest(data)):
+            client, receipt, inputs = self.export(extra={pack_validation.ARMORER_PATH: data})
+            n.verify_client(client, receipt, inputs)
+            meta, refs, overrides, _ = inputs
+            files = serverpack.blobs(client, n.policy(overrides), refs, meta['version'])
+            self.assertEqual(files[pack_validation.ARMORER_PATH], data)
+            with patch.object(n, 'urlopen', return_value=io.BytesIO(b'changed')), self.assertRaises(pack_validation.Invalid):
+                n.stage(self.root.parent/'stage', meta, refs, overrides)
+        with self.assertRaises(pack_validation.Invalid):
+            n.verify_client(client, receipt, inputs)
+
+    def test_other_nested_archives_remain_forbidden(self):
+        client, receipt, inputs = self.export(extra={'overrides/tacz/other.zip': b'PK'})
+        with self.assertRaisesRegex(pack_validation.Invalid, 'binary archive'):
+            n.verify_client(client, receipt, inputs)
+
     def test_duplicate_reference_rejected_in_future_source(self):
         self.meta['version']='0.0.3';self.save()
         (self.root/'client.refs.json').write_text(json.dumps({'files':self.refs+[self.refs[0]]}))

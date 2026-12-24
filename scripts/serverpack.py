@@ -40,6 +40,8 @@ def blobs(client, policy, refs, version):
         pack_validation.need(paths and all(n.startswith('overrides/config/') for n in paths),
                      'server settings must be reviewed config paths')
         paths.update(notices)
+        if pack_validation.ARMORER_PATH in archive.namelist():
+            paths[pack_validation.ARMORER_PATH] = pack_validation.ARMORER_SHA256
         files = {n: archive.read(n) for n in paths}
         pack_validation.need(all(hashlib.sha256(files[n]).hexdigest() == h for n,h in paths.items()),
                      'server config differs from the verified client; review policy first')
