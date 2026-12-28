@@ -12,6 +12,8 @@ Minecraft 1.21.1 向けの Modpack です。クライアント用の CurseForge 
 
 サーバーには `shimae-server-modpack-<version>-serverpack.zip` を使用します。この ZIP は導入用で、MOD JAR や Java を同梱した起動可能なサーバー一式ではありません。導入手順は ZIP 内の `README-SERVER.md` を参照してください。
 
+0.1.5 以降の Compose は同じポート番号で TCP と UDP を公開します。外部から接続する場合は、ホストのファイアウォールやルーター、TrueNAS の設定でも UDP を許可してください。
+
 ## 配布内容
 
 | 項目 | 内容 |

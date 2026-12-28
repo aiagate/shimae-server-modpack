@@ -64,6 +64,7 @@ def blobs(client, policy, refs, version):
       CF_FORCE_INCLUDE_MODS: "{','.join(map(str,included))}"
     ports:
       - "${{MC_PORT:-25565}}:25565"
+      - "${{MC_PORT:-25565}}:25565/udp"
     volumes:
       - ./:/pack:ro
       - ./downloads:/downloads:ro
@@ -95,6 +96,36 @@ the standard itzg AUTO_CURSEFORGE installer, not a custom downloader.
    using CurseForge in a browser and put them in downloads, then restart.
 5. Check logs before connecting with the matching client. Set port, memory and
    host paths for your environment.
+
+## Upgrading to 0.1.5
+
+0.1.5 pins 223 client references and 198 server references. Both sides add
+ServerCore 1.5.19+1.21.1 (550579 / 8312220), Krypton FNP (Krypton Reno)
+0.2.28.1-1.21.1 (1269169 / 7461802), and create_rns 1.3.1-1.21.1-6
+(1370563 / 8729955). ScalableLux is omitted because Sable 2.0.6 declares it
+incompatible. Chunky remains omitted because the NeoForge 1.21.1 build is
+still 1.4.23, the version removed in 0.0.6.
+
+1. Stop the server and back up the world and server configs. Leave existing
+   world generation settings in place.
+2. Update the ZIP and the ports, CF_FORCE_INCLUDE_MODS and CF_EXCLUDE_MODS
+   in your existing compose.yaml from the new example. Keep the TCP mapping
+   and add `${{MC_PORT:-25565}}:25565/udp` for Sable, Create Aeronautics and
+   Loconautics contraption networking. Allow UDP on the same port on the host
+   firewall and any applicable router or TrueNAS port mapping.
+3. Keep your tuned `config/c2me.toml` and `config/DistantHorizons.toml`.
+   Removing `overrides/config/c2me.toml` lets C2ME retain per-server settings
+   across pack updates. `DistantHorizons.toml` is also managed locally outside
+   the shipped `overrides/`. Tune C2ME worker threads and Distant Horizons
+   generation settings to the host's CPU and available memory.
+4. Both packs ship `overrides/config/streamsreflowing.properties` with
+   `offloadRegionBuilds=true`. Streams Reflowing sends the world seed to
+   participating clients so they can prepare stream regions. If the seed
+   must stay private, set `offloadRegionBuilds=false` in the server's
+   `config/streamsreflowing.properties` before admitting players and verify
+   the setting after any override sync.
+
+## Earlier upgrades
 
 When updating an installation that has Create Coasters, stop the server and
 back up the world. Move mods/createcoasters-2.0.jar and the obsolete recipe

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5
+
+- 高速移動時の負荷対策として、両側に ServerCore 1.5.19+1.21.1 と Krypton FNP 0.2.28.1-1.21.1 を追加。`create_rns` 1.3.1-1.21.1-6 も追加し、固定参照はクライアント223件・サーバー198件になりました。
+- C2ME の設定を配布対象から外し、上書き更新時に各環境の CPU に合わせた設定を維持できるようにしました。
+- Streams Reflowing の `offloadRegionBuilds` を有効化し、参加クライアントにストリーム領域の準備を分担させます。参加クライアントにワールドシードが送信されるため、非公開にする場合はサーバーの `config/streamsreflowing.properties` で `offloadRegionBuilds=false` を指定してください。
+- Sable 系の乗り物通信向けに、サーバー用 Compose で TCP と同じポート番号の UDP も公開します。上書き更新ではサーバーを停止してワールドをバックアップし、同梱の `README-SERVER.md` に従って Compose を更新してください。
+
 ## 0.1.4
 
 - TaCZ 1.2.0-hotfix2 と Apotheosis Modern Ragnarok 8.1.1 を追加。Create の機械式クラフターで 9mm、5.56×45mm、7.62×39mm、12ゲージの弾薬を製造できます。
