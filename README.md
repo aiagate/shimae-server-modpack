@@ -10,9 +10,31 @@ Minecraft 1.21.1 向けの Modpack です。クライアント用の CurseForge 
 
 クライアントには `shimae-server-modpack-<version>.zip` を使用します。CurseForge App で ZIP をインポートし、MOD の取得後に起動してください。サーバーには同じ版のクライアントで接続します。
 
-サーバーには `shimae-server-modpack-<version>-serverpack.zip` を使用します。この ZIP は導入用で、MOD JAR や Java を同梱した起動可能なサーバー一式ではありません。導入手順は ZIP 内の `README-SERVER.md` を参照してください。
+サーバーは `itzg/minecraft-server:java21` の `AUTO_CURSEFORGE` で導入できます。次の `compose.yaml` を保存するか、`shimae-server-modpack-<version>-serverpack.zip` に同梱のテンプレートと `README-SERVER.md` を参照してください。
 
-0.1.5 以降の Compose は同じポート番号で TCP と UDP を公開します。外部から接続する場合は、ホストのファイアウォールやルーター、TrueNAS の設定でも UDP を許可してください。
+```yaml
+services:
+  minecraft:
+    image: itzg/minecraft-server:java21
+    environment:
+      EULA: "${EULA:?Review Minecraft EULA and set EULA explicitly}"
+      TYPE: AUTO_CURSEFORGE
+      MEMORY: "${MEMORY:-4G}"
+      CF_SLUG: shimae-server-modpack
+    ports:
+      - "${MC_PORT:-25565}:25565"
+      - "${MC_PORT:-25565}:25565/udp"
+    volumes:
+      - server-data:/data
+volumes:
+  server-data:
+```
+
+Minecraft EULA を確認し、同意する場合は `compose.yaml` と同じディレクトリの `.env` に `EULA=true` を設定して `docker compose up -d` を実行してください。TrueNAS では Custom App にこの YAML を使い、同意したうえで `EULA: "true"` とし、`/data` に永続ストレージを割り当てます。
+
+起動時に `CF_SLUG` で CurseForge の最新クライアント版を取得し、itzg の既定フィルターを適用します。配布版を固定する場合は `environment` に `CF_FILE_ID` を追加し、CurseForge のクライアント版のファイル ID を指定してください。
+
+Compose は同じポート番号で TCP と UDP を公開します。外部から接続する場合は、ホストのファイアウォールやルーター、TrueNAS の設定でも同じポートの UDP を許可してください。
 
 ## 配布内容
 
@@ -22,7 +44,7 @@ Minecraft 1.21.1 向けの Modpack です。クライアント用の CurseForge 
 | クライアント | 固定 MOD 参照（[pack/client.refs.json](pack/client.refs.json)）、設定、ライセンス文書 |
 | サーバー | サーバー用 MOD 参照（[pack/server.refs.json](pack/server.refs.json)）、設定、ライセンス文書、Compose と導入手順 |
 
-配布 ZIP に MOD JAR、world、接続先、認証情報は含めません。サーバーの manifest はクライアントと同一で、Compose がクライアント専用 MOD を除外します。
+配布 ZIP に MOD JAR、world、接続先、認証情報は含めません。サーバーの manifest はクライアントと同一です。`SERVER-REFERENCES.json` にはレビュー済みのサーバー用参照と、その参照から除外したクライアント側のプロジェクト ID を記録します。
 
 ### Create Armorer
 
@@ -57,7 +79,7 @@ MOD の固定参照を追加・更新するときは、CurseForge から**指定
 
 `--refresh` は MOD と同梱 JAR のクラスを静的に調べ、ペイロード登録の判定を `network` に記録します。クライアント専用 MOD は `none` または `optional` なら通過します。未解析の場合は該当 JAR を指定して `--refresh` を実行し、`required` の場合は `pack/server.refs.json` にも同じ固定参照を入れてください。`ambiguous` の場合はサーバーに当該 MOD がなくても接続できることを確認し、[ci/reviewed-client-network.json](ci/reviewed-client-network.json) に固定参照（`<projectID>-<fileID>`）をキーとしてロックと同じ `sha256` と空でない `reason` を記録してください。
 
-`CF_EXCLUDE_MODS`（クライアント固定参照とサーバー固定参照の差分）が変わるリリースでは、公開前に配布予定のクライアントと専用サーバーを起動し、ログインしてワールドに入れることを確認してください。
+クライアント固定参照とサーバー固定参照の差分が変わるリリースでは、公開前に配布予定のクライアントと専用サーバーを起動し、ログインしてワールドに入れることを確認してください。
 
 ## ライセンス
 

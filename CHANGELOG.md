@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7
+
+- サーバー用 `compose.yaml` テンプレートとドキュメントを、`CF_SLUG: shimae-server-modpack` のみで動作する `AUTO_CURSEFORGE` 構成へ刷新しました（`CF_MODPACK_ZIP`・`CF_EXCLUDE_MODS`・`CF_FORCE_INCLUDE_MODS`・`CF_EXCLUDE_INCLUDE_FILE` の手動管理が不要になります）。
+- MOD 固定参照（クライアント224件・サーバー200件）および設定ファイルは 0.1.6 から変更ありません。
+
 ## 0.1.6
 
 - Waystones2Waypoints2 2.1.0（887484 / 7976140）をサーバーに戻し、必須チャンネル `w2w2:waystone_activated` によるクライアントの切断を修正しました。

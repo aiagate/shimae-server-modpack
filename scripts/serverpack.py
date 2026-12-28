@@ -1,7 +1,6 @@
 """Build a lightweight installer input from a verified client manifest.
 
-The standard itzg AUTO_CURSEFORGE installer fetches pinned MODs at deployment.
-This ZIP is not a preassembled, immediately executable Java server.
+The Compose example uses itzg AUTO_CURSEFORGE to install from CurseForge by slug.
 """
 import hashlib
 import json
@@ -48,54 +47,68 @@ def blobs(client, policy, refs, version):
         files['manifest.json'] = manifest
         files['modlist.html'] = archive.read('modlist.html')
     excluded = sorted(set(refs['client']) - set(refs['server']))
-    included = sorted(refs['server'])
-    name = f'shimae-server-modpack-{version}-serverpack.zip'
-    files['compose.yaml'] = (f'''services:
+    files['compose.yaml'] = b'''services:
   minecraft:
     image: itzg/minecraft-server:java21
     environment:
-      EULA: "${{EULA:?Review Minecraft EULA and set EULA explicitly}}"
+      EULA: "${EULA:?Review Minecraft EULA and set EULA explicitly}"
       TYPE: AUTO_CURSEFORGE
-      MEMORY: "${{MEMORY:-4G}}"
+      MEMORY: "${MEMORY:-4G}"
       CF_SLUG: shimae-server-modpack
-      CF_MODPACK_ZIP: /pack/{name}
-      CF_EXCLUDE_INCLUDE_FILE: ""
-      CF_EXCLUDE_MODS: "{','.join(map(str,excluded))}"
-      CF_FORCE_INCLUDE_MODS: "{','.join(map(str,included))}"
     ports:
-      - "${{MC_PORT:-25565}}:25565"
-      - "${{MC_PORT:-25565}}:25565/udp"
+      - "${MC_PORT:-25565}:25565"
+      - "${MC_PORT:-25565}:25565/udp"
     volumes:
-      - ./:/pack:ro
-      - ./downloads:/downloads:ro
       - server-data:/data
 volumes:
   server-data:
-''').encode()
+'''
     files['SERVER-REFERENCES.json'] = (json.dumps({'schema_version':1,'version':version,
         'files':list(refs['server'].values()), 'excluded_project_ids':excluded},indent=2)+'\n').encode()
-    files['README-SERVER.md'] = f'''# Shimae Server Modpack {version}: manifest-based server setup
+    files['README-SERVER.md'] = f'''# Shimae Server Modpack {version} server setup
 
-This is installer input, not a standalone preassembled ServerPack. No MOD JARs,
-Java runtime, world, credentials or EULA acceptance are bundled. manifest.json
-is byte-for-byte the verified client manifest; SERVER-REFERENCES.json records
-which pinned references are intended for the server. The compose example uses
-the standard itzg AUTO_CURSEFORGE installer, not a custom downloader.
+1. Extract `compose.yaml` into an empty directory. It uses
+   `TYPE: AUTO_CURSEFORGE` and `CF_SLUG: shimae-server-modpack`.
+2. Review the Minecraft EULA. If you agree, set `EULA=true` in an `.env`
+   file next to `compose.yaml` or in your shell.
+3. Run `docker compose up -d`. For TrueNAS, use the Compose YAML in a Custom
+   App, set `EULA: "true"` explicitly if you agree, and use persistent storage
+   for `/data`. Publish both TCP and UDP on the same host port.
+4. Check `docker compose logs -f minecraft` and connect with the matching client.
 
-1. Use a new empty directory, copy {name} into it, and extract it there.
-   Keep the original ZIP next to compose.yaml; the installer reads that ZIP.
-2. Create an empty downloads directory. Review Minecraft EULA and explicitly
-   set EULA=true yourself if you agree. Do not reuse an existing production data
-   directory for the first test. Compose creates a project-specific named volume.
-3. Run docker compose up -d. TrueNAS users can use a separate Custom App with
-   equivalent read-only pack/download mounts and a fresh /data dataset.
-   The compose example needs Docker Compose; importing a ZIP into the CurseForge
-   App alone does not install or launch this server.
-4. AUTO_CURSEFORGE downloads pinned MODs and the manifest's loader. If it reports
-   files unavailable through automatic downloads, download those exact files
-   using CurseForge in a browser and put them in downloads, then restart.
-5. Check logs before connecting with the matching client. Set port, memory and
-   host paths for your environment.
+The installer downloads the latest CurseForge client release, installs the
+loader declared in its manifest and checks for updates at server startup.
+Itzg's built-in filtering drops client-only mods and shaders. In 0.1.7 it
+keeps five optional mods beyond the curated server references. Xaero's Minimap,
+Xaero's World Map, YUNG's Menu Tweaks, Atmosfera and Contraption Lights passed
+a dedicated-server startup and shutdown test together.
+
+The archive includes the verified client `manifest.json`, `modlist.html`,
+reviewed `overrides/` and `SERVER-REFERENCES.json`. The latter records the
+curated server references and the project IDs excluded from that list.
+
+## Optional settings
+
+- To pin a release, set `CF_FILE_ID` under `environment` to the file ID of
+  the CurseForge client release. Change that ID when you want to upgrade.
+- If the installer reports files that require a manual download, get the
+  listed files from CurseForge in a browser and put them in `./downloads`.
+  Add `./downloads:/downloads:ro` to the service's volumes and run
+  `docker compose up -d` again.
+- The built-in list excludes AppleSkin by default. For server-side hunger
+  and saturation sync, add `CF_FORCE_INCLUDE_MODS: "248787"` under
+  `environment`.
+
+## Updating the server
+
+Stop the server and back up the world and server configs before updating.
+If you used the older ZIP-based Compose setup, adopt the `compose.yaml`
+from this archive and carry over your existing `/data` storage, port and
+memory settings. When updating an existing Compose file in place, remove the
+old `CF_MODPACK_ZIP`, `CF_EXCLUDE_INCLUDE_FILE`, `CF_EXCLUDE_MODS` and
+`CF_FORCE_INCLUDE_MODS` entries and the `/pack` mount. The slug setup uses
+the built-in filters and fetches updates directly from CurseForge. Start the
+server again with `docker compose up -d` and connect with the matching client.
 
 ## Upgrading to 0.1.6
 
@@ -106,11 +119,8 @@ for the `w2w2:waystone_activated` channel. Both sides add Polymorph
 1.1.0+1.21.1 (388800 / 6794589) to let players choose between conflicting
 crafting recipes, such as Fluid Tank recipes for Fluid Vessel and Small Filling Tank.
 
-1. Stop the 0.1.5 server and back up the world and server configs.
-2. Replace the ZIP with the 0.1.6 server pack. Update both variables in your
-   existing compose.yaml from the new example. Remove 887484 from
-   CF_EXCLUDE_MODS and add 388800 and 887484 to CF_FORCE_INCLUDE_MODS.
-3. Restart the server and connect with the matching 0.1.6 client.
+When upgrading from 0.1.5, follow the update steps above and connect with the
+matching 0.1.6 client.
 
 ## Upgrading to 0.1.5
 
@@ -123,11 +133,9 @@ still 1.4.23, the version removed in 0.0.6.
 
 1. Stop the server and back up the world and server configs. Leave existing
    world generation settings in place.
-2. Update the ZIP and the ports, CF_FORCE_INCLUDE_MODS and CF_EXCLUDE_MODS
-   in your existing compose.yaml from the new example. Keep the TCP mapping
-   and add `${{MC_PORT:-25565}}:25565/udp` for Sable, Create Aeronautics and
-   Loconautics contraption networking. Allow UDP on the same port on the host
-   firewall and any applicable router or TrueNAS port mapping.
+2. Keep the TCP mapping and add `${{MC_PORT:-25565}}:25565/udp` for Sable, Create
+   Aeronautics and Loconautics contraption networking. Allow UDP on the same
+   port on the host firewall and any applicable router or TrueNAS port mapping.
 3. Keep your tuned `config/c2me.toml` and `config/DistantHorizons.toml`.
    Removing `overrides/config/c2me.toml` lets C2ME retain per-server settings
    across pack updates. `DistantHorizons.toml` is also managed locally outside
@@ -166,8 +174,8 @@ config/tracks-server.toml stays valid). Items Displayed 2.0.10, Create:
 Ornithopter Glider 1.2.1, Better Days 3.3.6.3 and Streams Reflowing 2.17.5
 remain on both sides. New Year's Delight 2.0.2 ships
 with newYear mode OFF via newyearsdelight-common.toml. Better Days is set to
-a 25-minute day and a 15-minute night via betterdays-common.toml. Contraption
-Lights and LambDynamicLights remain client-only and excluded by Compose.
+a 25-minute day and a 15-minute night via betterdays-common.toml. The 0.0.8
+server references excluded Contraption Lights and LambDynamicLights.
 Iris, shader and Distant Horizons settings are preserved.
 When updating 0.0.7 in place, stop both instances and remove the old
 tracks-neoforge-1.21.1-1.0.1.jar from BOTH actual mods folders; the new JAR
@@ -205,7 +213,6 @@ Use a consistent stopped-server copy/snapshot in a separate data directory for
 migration validation. Preserve world and private operational settings locally;
 install MODs/loader from the manifest instead of carrying old runtime binaries.
 Overrides are applied at installation, so compare existing config changes.
-Changing TYPE or replacing the ZIP alone does not transfer an existing world.
 
 The java21 image currently includes a Core API key. If supplying your own, use
 CF_API_KEY_FILE and a Docker secret (or a protected environment variable).
