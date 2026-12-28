@@ -53,6 +53,13 @@ class ServerSetupTests(unittest.TestCase):
     def test_release_config_overrides_and_upgrade_notes(self):
         root = Path(__file__).resolve().parents[1] / 'pack'
         meta, refs, overrides, _ = build_pack.load_inputs(root)
+        self.assertEqual(meta['version'], '0.1.6')
+        self.assertEqual((len(refs['client']), len(refs['server'])), (224, 200))
+        self.assertEqual(len(refs['client'].keys() - refs['server'].keys()), 24)
+        polymorph = {'projectID': 388800, 'fileID': 6794589, 'required': True}
+        self.assertEqual(refs['client'][388800], polymorph)
+        self.assertEqual(refs['server'][388800], polymorph)
+        self.assertEqual(refs['server'][887484], {'projectID': 887484, 'fileID': 7976140, 'required': True})
         streams = 'overrides/config/streamsreflowing.properties'
         c2me = 'overrides/config/c2me.toml'
         expected = b'offloadRegionBuilds=true\n'
@@ -71,6 +78,19 @@ class ServerSetupTests(unittest.TestCase):
 
         with zipfile.ZipFile(self.server) as server:
             readme = server.read('README-SERVER.md').decode()
+            compose = server.read('compose.yaml').decode()
+        included = next(line for line in compose.splitlines() if 'CF_FORCE_INCLUDE_MODS:' in line)
+        excluded = next(line for line in compose.splitlines() if 'CF_EXCLUDE_MODS:' in line)
+        self.assertIn('887484', included.split('"')[1].split(','))
+        self.assertNotIn('887484', excluded.split('"')[1].split(','))
+        self.assertIn('## Upgrading to 0.1.6', readme)
+        upgrade = readme.split('## Upgrading to 0.1.6', 1)[1].split('\n## ', 1)[0]
+        for detail in ('224 client references and 200 server references', 'client-only references',
+                       'Waystones2Waypoints2 (w2w2) 2.1.0', '887484 / 7976140', 'w2w2:waystone_activated',
+                       'Polymorph', '1.1.0+1.21.1 (388800 / 6794589)', 'crafting recipes',
+                       '0.1.5', 'compose.yaml', 'CF_FORCE_INCLUDE_MODS', 'CF_EXCLUDE_MODS'):
+            with self.subTest(detail=detail):
+                self.assertIn(detail, upgrade)
         self.assertIn('## Upgrading to 0.1.5', readme)
         upgrade = readme.split('## Upgrading to 0.1.5', 1)[1].split('\n## ', 1)[0]
         for detail in ('223 client references and 198 server references',

@@ -97,6 +97,21 @@ the standard itzg AUTO_CURSEFORGE installer, not a custom downloader.
 5. Check logs before connecting with the matching client. Set port, memory and
    host paths for your environment.
 
+## Upgrading to 0.1.6
+
+0.1.6 pins 224 client references and 200 server references, with 24
+client-only references. Waystones2Waypoints2 (w2w2) 2.1.0
+(887484 / 7976140) is restored to the server to fix the client disconnect
+for the `w2w2:waystone_activated` channel. Both sides add Polymorph
+1.1.0+1.21.1 (388800 / 6794589) to let players choose between conflicting
+crafting recipes, such as Fluid Tank recipes for Fluid Vessel and Small Filling Tank.
+
+1. Stop the 0.1.5 server and back up the world and server configs.
+2. Replace the ZIP with the 0.1.6 server pack. Update both variables in your
+   existing compose.yaml from the new example. Remove 887484 from
+   CF_EXCLUDE_MODS and add 388800 and 887484 to CF_FORCE_INCLUDE_MODS.
+3. Restart the server and connect with the matching 0.1.6 client.
+
 ## Upgrading to 0.1.5
 
 0.1.5 pins 223 client references and 198 server references. Both sides add

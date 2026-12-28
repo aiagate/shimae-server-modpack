@@ -53,7 +53,11 @@ Validate と Submit の preflight は、`ci/mod-dependencies.json` に保存し�
 
 MOD の固定参照を追加・更新するときは、CurseForge から**指定ファイルIDの実ファイル**を取得し、作業用ディレクトリに `<projectID>-<fileID>.jar`（シェーダーは `.zip`）として置きます。refs を更新した後、`uv run --locked python scripts/dependency_lint.py --refresh <作業用ディレクトリ>` を実行し、生成されたロックの差分も PR に含めます。変更のないファイルは再取得不要です。削除のみの変更では空のディレクトリを渡せます。未収録の固定ファイルがあると CI は停止します。JAR 本体はコミットしません。
 
-対象は外側の MOD が宣言した版条件です。同梱 JAR は依存先候補として読み、候補のどれがロードされるかで結論が変わる場合や、静的に依存先を特定できない場合は未確定と表示します。ゲーム内動作やワールド移行はこのチェックの対象外です。
+依存バージョンの検査対象は外側の MOD が宣言した版条件です。同梱 JAR は依存先候補として読み、候補のどれがロードされるかで結論が変わる場合や、静的に依存先を特定できない場合は未確定と表示します。
+
+`--refresh` は MOD と同梱 JAR のクラスを静的に調べ、ペイロード登録の判定を `network` に記録します。クライアント専用 MOD は `none` または `optional` なら通過します。未解析の場合は該当 JAR を指定して `--refresh` を実行し、`required` の場合は `pack/server.refs.json` にも同じ固定参照を入れてください。`ambiguous` の場合はサーバーに当該 MOD がなくても接続できることを確認し、[ci/reviewed-client-network.json](ci/reviewed-client-network.json) に固定参照（`<projectID>-<fileID>`）をキーとしてロックと同じ `sha256` と空でない `reason` を記録してください。
+
+`CF_EXCLUDE_MODS`（クライアント固定参照とサーバー固定参照の差分）が変わるリリースでは、公開前に配布予定のクライアントと専用サーバーを起動し、ログインしてワールドに入れることを確認してください。
 
 ## ライセンス
 

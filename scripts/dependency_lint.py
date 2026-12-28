@@ -1,6 +1,6 @@
-"""Check declared NeoForge MOD version conflicts from a fixed-file metadata lock.
+"""Check NeoForge MOD version conflicts and client-only network channels.
 
-Only read ZIP metadata. Never launch Minecraft or load classes from MOD JARs.
+Refresh reads ZIP metadata and JVM class files without loading MOD classes.
 """
 import argparse
 import hashlib
@@ -18,9 +18,11 @@ from zipfile import BadZipFile, ZipFile
 
 import pack_io
 import pack_validation
+from network_lint import Network, inspect_network, read_entry
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / 'ci' / 'mod-dependencies.json'
+REVIEWED_NETWORK = ROOT / 'ci' / 'reviewed-client-network.json'
 TOML = 'META-INF/neoforge.mods.toml'
 MANIFEST = 'META-INF/MANIFEST.MF'
 JARJAR = 'META-INF/jarjar/metadata.json'
@@ -28,13 +30,6 @@ LIBS = {
     'maven-artifact-3.8.5.jar': '91172bc294d6eab02fc9f45f4ea01fd0e418962d128cf489abea7b6957d988ee',
     'commons-lang3-3.14.0.jar': '7b96bf3ee68949abb5bc465559ac270e0551596fa34523fddf890ec418dde13c',
 }
-
-
-def read_entry(archive, name, limit=2 * 1024**2):
-    info = archive.getinfo(name)
-    if info.file_size > limit:
-        raise ValueError(f'Oversized archive entry: {name}')
-    return archive.read(info)
 
 
 def manifest_attribute(archive, names, key, default=''):
@@ -192,19 +187,21 @@ def refresh_lock(pins, existing, directory):
         try:
             with path.open('rb') as stream:
                 sha = hashlib.file_digest(stream, 'sha256').hexdigest()
+                if pin in existing and existing[pin]['sha256'] != sha:
+                    raise ValueError('Archive bytes changed for an existing fixed file ID')
                 stream.seek(0)
                 if path.suffix == '.jar':
                     mods = inspect_jar(stream)
                     if not mods:
                         raise ValueError('No NeoForge mod IDs in archive')
+                    stream.seek(0)
+                    entry = {'sha256': sha, 'kind': 'mod', 'mods': mods,
+                             'network': inspect_network(stream).name.lower()}
                 else:
                     with ZipFile(stream) as archive:
                         if TOML in archive.namelist() or not any(n.startswith('shaders/') for n in archive.namelist()):
                             raise ValueError('Non-MOD ZIP must be an identified shader pack')
-                    mods = []
-            entry = {'sha256': sha, 'kind': 'mod' if mods else 'shader', 'mods': mods}
-            if pin in existing and existing[pin]['sha256'] != sha:
-                raise ValueError('Archive bytes changed for an existing fixed file ID')
+                    entry = {'sha256': sha, 'kind': 'shader', 'mods': []}
             updated[pin] = entry
         except (ValueError, OSError, KeyError, BadZipFile) as exc:
             raise ValueError(f'{path.name}: {exc}') from exc
@@ -219,15 +216,47 @@ def write_lock(records):
     LOCK.write_text(text, encoding='utf-8')
 
 
-def run_lint(meta, refs, records, java, libs):
+def check_client_network(refs, records, reviewed):
+    counts = dict.fromkeys(('none', 'optional', 'reviewed-ambiguous'), 0)
+    failed = False
+    for pin in sorted(set(refs['client']) - set(refs['server'])):
+        record = records[pin]
+        if record['kind'] != 'mod':
+            continue
+        network = record.get('network')
+        if network in ('none', 'optional'):
+            counts[network] += 1
+            continue
+        if network is None:
+            error = 'missing network metadata. Run --refresh with this pinned JAR.'
+        elif network == 'required':
+            error = 'registers a required network channel. Include this pin in pack/server.refs.json.'
+        else:
+            review = reviewed.get(pin)
+            if (isinstance(review, dict) and review.get('sha256') == record['sha256']
+                    and isinstance(reason := review.get('reason'), str) and reason.strip()):
+                counts['reviewed-ambiguous'] += 1
+                continue
+            error = ('network registration is ambiguous. Review this pin and its SHA-256 in '
+                     'ci/reviewed-client-network.json.')
+        failed = True
+        print(f'[client-only] {pin}: {error}', file=sys.stderr)
+    print('[client-only] ' + ', '.join(f'{count} {name}' for name, count in counts.items()))
+    return failed
+
+
+def run_lint(meta, refs, records, java, libs, reviewed=None):
     wanted = set().union(*map(set, refs.values()))
     missing, stale = wanted - records.keys(), records.keys() - wanted
     if missing or stale:
         raise ValueError(f'Metadata lock differs from refs; missing={sorted(missing)}, stale={sorted(stale)}. Update with --refresh.')
+    network_values = {status.name.lower() for status in Network}
     for pin, record in records.items():
         if (not re.fullmatch(r'[0-9a-f]{64}', record['sha256']) or record['kind'] not in {'mod', 'shader'}
-                or bool(record['mods']) != (record['kind'] == 'mod')):
+                or bool(record['mods']) != (record['kind'] == 'mod')
+                or ('network' in record and record['network'] not in network_values)):
             raise ValueError(f'Invalid metadata for {pin}')
+    found = check_client_network(refs, records, reviewed or {})
     mc = meta['minecraft_version']
     if not meta['loader_id'].startswith('neoforge-'):
         raise ValueError('Dependency lint expects a NeoForge pack')
@@ -242,7 +271,6 @@ def run_lint(meta, refs, records, java, libs):
         checks_by_side[side] = checks
         unresolved_by_side[side] = unresolved
     conflicts = set(compare([c for checks in checks_by_side.values() for c in checks], java, libs, mc))
-    found = False
     for side, checks in checks_by_side.items():
         groups = defaultdict(set)
         for check in checks:
@@ -279,9 +307,12 @@ def main():
         meta, refs = read_pack()
         records = pack_validation.parse_json(LOCK.read_bytes()) if LOCK.is_file() else {}
         if args.refresh is not None:
-            write_lock(refresh_lock(refs['client'], records, args.refresh))
+            write_lock(refresh_lock(set().union(*refs.values()), records, args.refresh))
             return 0
-        return run_lint(meta, refs, records, args.java, args.libs)
+        reviewed = pack_validation.parse_json(REVIEWED_NETWORK.read_bytes())
+        if not isinstance(reviewed, dict):
+            raise ValueError('Expected a JSON object in ci/reviewed-client-network.json')
+        return run_lint(meta, refs, records, args.java, args.libs, reviewed)
     except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         print(f'Dependency lint: {exc}', file=sys.stderr)
         return 1
