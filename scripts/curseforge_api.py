@@ -22,12 +22,12 @@ class SubmissionError(Invalid):
                          'Check author dashboard before any manual retry.')
 
 
-def metadata(config, changelog, *, manual=True):
+def metadata(config, changelog):
     need(changelog.strip() and 'REPLACE_ME' not in changelog and len(changelog.encode()) <= 100000,
          'write a release changelog (up to 100 KB)')
     return {'changelog': changelog, 'changelogType': 'markdown',
             'displayName': config['display_name'], 'releaseType': config['release_type'],
-            'gameVersionNames': config['game_version_names'], 'isMarkedForManualRelease': manual}
+            'gameVersionNames': config['game_version_names'], 'isMarkedForManualRelease': False}
 
 
 def token_check(token):

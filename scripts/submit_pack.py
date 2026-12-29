@@ -158,18 +158,18 @@ def submit_file(path, project_id, metadata, token, connection_factory=http.clien
                 pass
 
 
-def server_metadata(config,version,changelog,parent,manual=False):
+def server_metadata(config,version,changelog,parent):
     # Child files inherit game versions. Avoid optional name resolution on the
     # parent route. isServerPack is an undocumented hint used by other uploaders;
     # only the read-only publication verifier can confirm actual classification.
     return {'changelog':changelog,'changelogType':'markdown',
         'displayName':f'Shimae Server Modpack {version} - Server Pack',
         'releaseType':config['release_type'],'parentFileID':parent,'isServerPack':True,
-        'isMarkedForManualRelease':manual}
+        'isMarkedForManualRelease': False}
 
 
 def publish(client, server, config, version, changelog, identity, journal,
-            *, mode='client_server', manual=False, token='', uploader=submit_file, receipt=None,
+            *, mode='client_server', token='', uploader=submit_file, receipt=None,
             existing_client_file_id=None, verifier=None):
     def save():
         if receipt:
@@ -199,9 +199,9 @@ def publish(client, server, config, version, changelog, identity, journal,
             result['pending_kind'] = kind
             save()
             if kind == 'client':
-                metadata = curseforge_api.metadata(config, changelog, manual=manual)
+                metadata = curseforge_api.metadata(config, changelog)
             else:
-                metadata = server_metadata(config,version,changelog,parent,manual)
+                metadata = server_metadata(config,version,changelog,parent)
             file_id = uploader(path, config['project_id'], metadata, token)
             # Keep accepted ID locally even if durable result upload fails.
             result[kind + '_file_id'] = file_id
@@ -298,7 +298,6 @@ def main():
     parser.add_argument('--receipt', type=Path, required=True)
     parser.add_argument('--submit', action='store_true')
     parser.add_argument('--mode', choices=('client_server', 'server_only'), default='client_server')
-    parser.add_argument('--manual-release', action='store_true')
     parser.add_argument('--existing-client-file-id', type=int)
     args = parser.parse_args()
     try:
@@ -321,9 +320,9 @@ def main():
             return 1
         if not args.submit:
             dry = dict(schema_version=1, **identity, status='dry_run_no_network', mode=args.mode,
-                       client_metadata=curseforge_api.metadata(configs['client'], notes, manual=args.manual_release),
+                       client_metadata=curseforge_api.metadata(configs['client'], notes),
                        server_metadata=server_metadata(configs['client'], lock['version'], notes,
-                           args.existing_client_file_id or 'recorded-or-returned-client-file-id', args.manual_release))
+                           args.existing_client_file_id or 'recorded-or-returned-client-file-id'))
             with args.receipt.open('x') as handle:
                 json.dump(dry, handle, indent=2); handle.write('\n')
             print('DRY RUN: both ZIPs verified; no network mutation or upload.')
@@ -345,7 +344,7 @@ def main():
             notes, identity,
             GitHubJournal('v'+lock['version'], identity), mode=args.mode,
             existing_client_file_id=args.existing_client_file_id,
-            manual=args.manual_release, token=os.environ.get('CURSEFORGE_API_TOKEN', ''), receipt=args.receipt)
+            token=os.environ.get('CURSEFORGE_API_TOKEN', ''), receipt=args.receipt)
         print(json.dumps(result, indent=2))
     except curseforge_api.SubmissionError as error:
         if args.receipt.exists():

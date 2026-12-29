@@ -16,10 +16,6 @@ on:
         description: 'Optional publicly approved client ID for recovery (exact bytes required)'
         type: string
         default: ''
-      manual_release:
-        description: 'Hold accepted files for manual publication after moderation'
-        type: boolean
-        default: true
 permissions:
   contents: read
 concurrency:
@@ -65,7 +61,6 @@ jobs:
         with:
           output-directory: ${{ runner.temp }}/verified
           mode: ${{ inputs.mode }}
-          manual-release: ${{ inputs.manual_release }}
           existing-client-file-id: ${{ inputs.existing_client_file_id }}
       - name: Save exact client ZIP
         id: client
@@ -150,7 +145,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.mode }}
           EXISTING_CLIENT: ${{ inputs.existing_client_file_id }}
-          MANUAL_RELEASE: ${{ inputs.manual_release }}
         run: |
           set -euo pipefail
           VERSION=$(uv run --locked python -c 'import json; print(json.load(open("pack/release.json"))["version"])')
@@ -160,7 +154,6 @@ jobs:
             [[ "$EXISTING_CLIENT" =~ ^[1-9][0-9]*$ ]] || exit 1
             OPTIONS+=(--existing-client-file-id "$EXISTING_CLIENT")
           fi
-          if [[ "$MANUAL_RELEASE" == true ]]; then OPTIONS+=(--manual-release); fi
           uv run --locked python scripts/submit_pack.py --client "$RUNNER_TEMP/submission/$CLIENT_NAME" --client-receipt "$RUNNER_TEMP/reports/client.json" --server "$RUNNER_TEMP/submission/shimae-server-modpack-${VERSION}-serverpack.zip" --server-receipt "$RUNNER_TEMP/reports/server.json" --receipt "$RUNNER_TEMP/submission-result.json" "${OPTIONS[@]}" --submit
       - name: Preserve receipt even if acceptance is uncertain
         if: always()

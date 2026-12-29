@@ -7,9 +7,6 @@ inputs:
   mode:
     description: CurseForge submission mode for the dry run
     default: client_server
-  manual-release:
-    description: Hold files for manual publication after moderation
-    default: 'true'
   existing-client-file-id:
     description: Existing CurseForge client file ID for recovery
     default: ''
@@ -58,7 +55,6 @@ runs:
       env:
         BUILD_OUTPUT: ${{ inputs.output-directory }}
         MODE: ${{ inputs.mode }}
-        MANUAL_RELEASE: ${{ inputs.manual-release }}
         EXISTING_CLIENT: ${{ inputs.existing-client-file-id }}
       run: |
         set -euo pipefail
@@ -71,6 +67,5 @@ runs:
           [[ "$EXISTING_CLIENT" =~ ^[1-9][0-9]*$ ]] || exit 1
           OPTIONS+=(--existing-client-file-id "$EXISTING_CLIENT")
         fi
-        if [[ "$MANUAL_RELEASE" == true ]]; then OPTIONS+=(--manual-release); fi
         uv run --locked python scripts/submit_pack.py --client "$CLIENT_ZIP" --client-receipt "$BUILD_OUTPUT/client.json" --server "$SERVER_ZIP" --server-receipt "$BUILD_OUTPUT/server.json" --receipt "$BUILD_OUTPUT/plan.json" "${OPTIONS[@]}"
         echo "client_zip=$CLIENT_ZIP" >> "$GITHUB_OUTPUT"

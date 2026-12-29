@@ -104,37 +104,33 @@ class PublicationTests(unittest.TestCase):
             journal=Mock();upload=Mock()
             with self.assertRaises(OSError):self.call(journal,upload,receipt=Path(tmp))
             journal.read.assert_not_called();upload.assert_not_called()
-    def test_manual_publication_flag_is_explicit(self):
-        for manual in (True, False):
-            with self.subTest(manual=manual):
-                upload = Mock(side_effect=[101, 102])
-                self.call(Journal(), upload, manual=manual)
-                self.assertEqual([c.args[2]['isMarkedForManualRelease'] for c in upload.call_args_list],
-                                 [manual, manual])
+    def test_both_uploads_publish_automatically_after_moderation(self):
+        upload = Mock(side_effect=[101, 102])
+        self.call(Journal(), upload)
+        self.assertEqual(upload.call_count, 2)
+        for call in upload.call_args_list:
+            self.assertIs(call.args[2]['isMarkedForManualRelease'], False)
 
     def test_dry_run_uses_selected_publication_settings(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root/'client.json').write_text('{}')
             (root/'server.json').write_text(json.dumps({'sha256': 'b'*64}))
-            for manual in (True, False):
-                receipt = root/f'plan-{manual}.json'
-                args = ['submit_pack.py', '--client', 'client.zip', '--server', 'server.zip',
-                        '--client-receipt', str(root/'client.json'), '--server-receipt', str(root/'server.json'),
-                        '--receipt', str(receipt), '--mode', 'server_only', '--existing-client-file-id', '101']
-                if manual:
-                    args.append('--manual-release')
-                with self.subTest(manual=manual), patch.object(sys, 'argv', args), \
-                     patch('build_pack.load_inputs', return_value=({'version': 'test'}, {}, {}, 'source')), \
-                     patch('build_pack.runtime_config', return_value=CONFIG), \
-                     patch('build_pack.verify_client', return_value='a'*64), patch('serverpack.verify_prepared'), \
-                     patch.object(Path, 'read_text', return_value='## test\n- fix'):
-                    self.assertEqual(p.main(), 0)
-                    plan = json.loads(receipt.read_bytes())
-                    self.assertEqual(plan['mode'], 'server_only')
-                    self.assertEqual(plan['server_metadata']['parentFileID'], 101)
-                    for key in ('client_metadata', 'server_metadata'):
-                        self.assertIs(plan[key]['isMarkedForManualRelease'], manual)
+            receipt = root/'plan.json'
+            args = ['submit_pack.py', '--client', 'client.zip', '--server', 'server.zip',
+                    '--client-receipt', str(root/'client.json'), '--server-receipt', str(root/'server.json'),
+                    '--receipt', str(receipt), '--mode', 'server_only', '--existing-client-file-id', '101']
+            with patch.object(sys, 'argv', args), \
+                 patch('build_pack.load_inputs', return_value=({'version': 'test'}, {}, {}, 'source')), \
+                 patch('build_pack.runtime_config', return_value=CONFIG), \
+                 patch('build_pack.verify_client', return_value='a'*64), patch('serverpack.verify_prepared'), \
+                 patch.object(Path, 'read_text', return_value='## test\n- fix'):
+                self.assertEqual(p.main(), 0)
+                plan = json.loads(receipt.read_bytes())
+                self.assertEqual(plan['mode'], 'server_only')
+                self.assertEqual(plan['server_metadata']['parentFileID'], 101)
+                for key in ('client_metadata', 'server_metadata'):
+                    self.assertIs(plan[key]['isMarkedForManualRelease'], False)
 
 class ReleaseNotesTests(unittest.TestCase):
     def test_exact_version_preserves_subheadings_and_excludes_other_releases(self):
