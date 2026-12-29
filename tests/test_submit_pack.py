@@ -105,8 +105,59 @@ class PublicationTests(unittest.TestCase):
             with self.assertRaises(OSError):self.call(journal,upload,receipt=Path(tmp))
             journal.read.assert_not_called();upload.assert_not_called()
     def test_manual_publication_flag_is_explicit(self):
-        upload=Mock(side_effect=[101,102]); self.call(Journal(),upload,manual=True)
-        self.assertTrue(all(c.args[2]['isMarkedForManualRelease'] for c in upload.call_args_list))
+        for manual in (True, False):
+            with self.subTest(manual=manual):
+                upload = Mock(side_effect=[101, 102])
+                self.call(Journal(), upload, manual=manual)
+                self.assertEqual([c.args[2]['isMarkedForManualRelease'] for c in upload.call_args_list],
+                                 [manual, manual])
+
+    def test_dry_run_uses_selected_publication_settings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'client.json').write_text('{}')
+            (root/'server.json').write_text(json.dumps({'sha256': 'b'*64}))
+            for manual in (True, False):
+                receipt = root/f'plan-{manual}.json'
+                args = ['submit_pack.py', '--client', 'client.zip', '--server', 'server.zip',
+                        '--client-receipt', str(root/'client.json'), '--server-receipt', str(root/'server.json'),
+                        '--receipt', str(receipt), '--mode', 'server_only', '--existing-client-file-id', '101']
+                if manual:
+                    args.append('--manual-release')
+                with self.subTest(manual=manual), patch.object(sys, 'argv', args), \
+                     patch('build_pack.load_inputs', return_value=({'version': 'test'}, {}, {}, 'source')), \
+                     patch('build_pack.runtime_config', return_value=CONFIG), \
+                     patch('build_pack.verify_client', return_value='a'*64), patch('serverpack.verify_prepared'), \
+                     patch.object(Path, 'read_text', return_value='## test\n- fix'):
+                    self.assertEqual(p.main(), 0)
+                    plan = json.loads(receipt.read_bytes())
+                    self.assertEqual(plan['mode'], 'server_only')
+                    self.assertEqual(plan['server_metadata']['parentFileID'], 101)
+                    for key in ('client_metadata', 'server_metadata'):
+                        self.assertIs(plan[key]['isMarkedForManualRelease'], manual)
+
+class ReleaseNotesTests(unittest.TestCase):
+    def test_exact_version_preserves_subheadings_and_excludes_other_releases(self):
+        history = ('# Changelog\n## 未リリース\n次回\n## 0.1.10\n別の版\n'
+                   '## 0.1.1\n\n- 修正\n\n### 移行\n手順\n\n## 0.1.0\n初版')
+        self.assertEqual(p.release_notes(history, '0.1.1'), '- 修正\n\n### 移行\n手順')
+        self.assertEqual(p.release_notes(history, '0.1.0'), '初版')
+
+    def test_missing_duplicate_or_empty_section_is_rejected(self):
+        for history in ('## 0.1.10\nother', '## 0.1.1\na\n## 0.1.1\nb', '## 0.1.1\n\n## 0.1.0\nold'):
+            with self.subTest(history=history), self.assertRaises(ValueError):
+                p.release_notes(history, '0.1.1')
+
+    def test_github_creation_uses_selected_notes(self):
+        missing = p.subprocess.CalledProcessError(1, 'gh')
+        with patch.dict('os.environ', {'GITHUB_SHA': 'abc'}), \
+             patch('subprocess.check_output', side_effect=[missing, b'{}', b'{"assets":[]}']), \
+             patch('subprocess.run', return_value=Mock(returncode=1, stderr=b'HTTP 404')) as run:
+            p.publish_github(Path('client.zip'), Path('server.zip'), '0.1.1', 'a', 'b', '- 修正')
+        create = run.call_args_list[1]
+        self.assertEqual(create.args[0][-2:], ['--notes-file', '-'])
+        self.assertEqual(create.kwargs['input'], '- 修正'.encode())
+
 
 class AuthenticationPreflightTests(unittest.TestCase):
     def test_failed_get_blocks_github_mutation_and_post_and_keeps_sanitized_receipt(self):
@@ -125,6 +176,7 @@ class AuthenticationPreflightTests(unittest.TestCase):
                  patch('build_pack.verify_client',return_value='a'*64), \
                  patch('build_pack.policy',return_value={}), \
                  patch('serverpack.verify_prepared'), \
+                 patch.object(Path, 'read_text', return_value='## synthetic-next\n- fix\n## old\n- old'), \
                  patch('curseforge_preflight.audit',return_value={'status':'unconfirmed','http_status':400,'category':'http_non_success'}), \
                  patch.object(p,'publish_github') as github, patch.object(p,'publish') as publisher:
                 self.assertEqual(p.main(),1)
@@ -161,10 +213,13 @@ class VersionVariantPublicationTests(unittest.TestCase):
                  patch('build_pack.verify_client',return_value='a'*64), \
                  patch('build_pack.policy',return_value={}), \
                  patch('serverpack.verify_prepared'), \
+                 patch.object(Path, 'read_text', return_value='## synthetic-next\n- fix\n## old\n- old'), \
                  patch('curseforge_preflight.audit',return_value=report), \
                  patch.object(p,'publish_github') as github, \
                  patch.object(p,'publish',return_value={'status':'synthetic-no-network'}) as publisher:
                 self.assertEqual(p.main(),0)
             github.assert_called_once(); publisher.assert_called_once()
+            self.assertEqual(github.call_args.args[-1], '- fix')
+            self.assertEqual(publisher.call_args.args[4], '- fix')
 
 if __name__=='__main__': unittest.main()

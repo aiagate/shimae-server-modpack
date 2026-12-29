@@ -64,6 +64,9 @@ jobs:
         uses: ./.github/actions/build-pack
         with:
           output-directory: ${{ runner.temp }}/verified
+          mode: ${{ inputs.mode }}
+          manual-release: ${{ inputs.manual_release }}
+          existing-client-file-id: ${{ inputs.existing_client_file_id }}
       - name: Save exact client ZIP
         id: client
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -152,13 +155,13 @@ jobs:
           set -euo pipefail
           VERSION=$(uv run --locked python -c 'import json; print(json.load(open("pack/release.json"))["version"])')
           CLIENT_NAME="shimae-server-modpack-${VERSION}.zip"
-          EXTRA=()
+          OPTIONS=(--mode "$MODE")
           if [[ -n "$EXISTING_CLIENT" ]]; then
             [[ "$EXISTING_CLIENT" =~ ^[1-9][0-9]*$ ]] || exit 1
-            EXTRA+=(--existing-client-file-id "$EXISTING_CLIENT")
+            OPTIONS+=(--existing-client-file-id "$EXISTING_CLIENT")
           fi
-          if [[ "$MANUAL_RELEASE" == true ]]; then EXTRA+=(--manual-release); fi
-          uv run --locked python scripts/submit_pack.py --client "$RUNNER_TEMP/submission/$CLIENT_NAME" --client-receipt "$RUNNER_TEMP/reports/client.json" --server "$RUNNER_TEMP/submission/shimae-server-modpack-${VERSION}-serverpack.zip" --server-receipt "$RUNNER_TEMP/reports/server.json" --receipt "$RUNNER_TEMP/submission-result.json" --mode "$MODE" "${EXTRA[@]}" --submit
+          if [[ "$MANUAL_RELEASE" == true ]]; then OPTIONS+=(--manual-release); fi
+          uv run --locked python scripts/submit_pack.py --client "$RUNNER_TEMP/submission/$CLIENT_NAME" --client-receipt "$RUNNER_TEMP/reports/client.json" --server "$RUNNER_TEMP/submission/shimae-server-modpack-${VERSION}-serverpack.zip" --server-receipt "$RUNNER_TEMP/reports/server.json" --receipt "$RUNNER_TEMP/submission-result.json" "${OPTIONS[@]}" --submit
       - name: Preserve receipt even if acceptance is uncertain
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -199,10 +199,9 @@ def publish(client, server, config, version, changelog, identity, journal,
             result['pending_kind'] = kind
             save()
             if kind == 'client':
-                metadata = curseforge_api.metadata(config, changelog)
+                metadata = curseforge_api.metadata(config, changelog, manual=manual)
             else:
                 metadata = server_metadata(config,version,changelog,parent,manual)
-            metadata['isMarkedForManualRelease'] = manual
             file_id = uploader(path, config['project_id'], metadata, token)
             # Keep accepted ID locally even if durable result upload fails.
             result[kind + '_file_id'] = file_id
@@ -246,7 +245,16 @@ def verify_existing_client(file_id, project_id, client):
                  'existing CurseForge client bytes differ from verified client ZIP')
 
 
-def publish_github(client, server, version, client_sha, server_sha):
+def release_notes(changelog, version):
+    sections = re.split(r'^##[ \t]+([^\n]*)', changelog, flags=re.MULTILINE)
+    matches = [body.strip() for title, body in zip(sections[1::2], sections[2::2])
+               if title.strip() == version]
+    if len(matches) != 1 or not matches[0]:
+        raise ValueError(f'CHANGELOG.md must contain one non-empty "## {version}" section')
+    return matches[0]
+
+
+def publish_github(client, server, version, client_sha, server_sha, notes):
     tag = 'v' + version
     try:
         raw = subprocess.check_output(['gh', 'release', 'view', tag, '--repo', REPOSITORY,
@@ -260,9 +268,8 @@ def publish_github(client, server, version, client_sha, server_sha):
             pack_validation.need(response.returncode != 0 and b'HTTP 404' in response.stderr,
                          'GitHub release lookup failed; no creation attempted')
             subprocess.run(['gh', 'release', 'create', tag, '--repo', REPOSITORY, '--target',
-                os.environ['GITHUB_SHA'], '--title', f'Shimae Server Modpack {version}', '--notes',
-                'Verified client manifest ZIP and manifest-based server installer input. No MOD JARs bundled. Runtime not yet tested; use a new empty directory.'],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+                os.environ['GITHUB_SHA'], '--title', f'Shimae Server Modpack {version}', '--notes-file', '-'],
+                input=notes.encode('utf-8'), stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
             raw = subprocess.check_output(['gh', 'release', 'view', tag, '--repo', REPOSITORY,
                                            '--json', 'assets'], stderr=subprocess.PIPE)
         except (subprocess.CalledProcessError, KeyError):
@@ -307,10 +314,16 @@ def main():
         serverpack.verify_prepared(args.server, server, args.client,
             policy, lock['version'], refs)
         identity = fingerprint(configs['client']['project_id'], lock['version'], client_sha, server['sha256'])
+        try:
+            notes = release_notes(Path('CHANGELOG.md').read_text(encoding='utf-8'), lock['version'])
+        except ValueError as error:
+            print(f'STOP: {error}')
+            return 1
         if not args.submit:
             dry = dict(schema_version=1, **identity, status='dry_run_no_network', mode=args.mode,
-                       client_metadata=curseforge_api.metadata(configs['client'], Path('CHANGELOG.md').read_text()),
-                       server_metadata=server_metadata(configs['client'],lock['version'],Path('CHANGELOG.md').read_text(),'recorded-or-returned-client-file-id',args.manual_release))
+                       client_metadata=curseforge_api.metadata(configs['client'], notes, manual=args.manual_release),
+                       server_metadata=server_metadata(configs['client'], lock['version'], notes,
+                           args.existing_client_file_id or 'recorded-or-returned-client-file-id', args.manual_release))
             with args.receipt.open('x') as handle:
                 json.dump(dry, handle, indent=2); handle.write('\n')
             print('DRY RUN: both ZIPs verified; no network mutation or upload.')
@@ -327,9 +340,9 @@ def main():
                 json.dump(dict(schema_version=1, **identity, status='authentication_preflight_failed',
                     audit=audit), handle, indent=2)
             raise pack_validation.Invalid('read-only Upload API audit failed; no publication attempted')
-        publish_github(args.client, args.server, lock['version'], client_sha, server['sha256'])
+        publish_github(args.client, args.server, lock['version'], client_sha, server['sha256'], notes)
         result = publish(args.client, args.server, configs['client'], lock['version'],
-            Path('CHANGELOG.md').read_text(), identity,
+            notes, identity,
             GitHubJournal('v'+lock['version'], identity), mode=args.mode,
             existing_client_file_id=args.existing_client_file_id,
             manual=args.manual_release, token=os.environ.get('CURSEFORGE_API_TOKEN', ''), receipt=args.receipt)

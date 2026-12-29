@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8
+
+- CBC Advanced Technologies の重機関砲発射時に起きるクラッシュ対策として、クライアントとサーバーの両方に Advanced Rocket Technologies 1.2.0.86（1603954 / 10578606）を追加しました。新しい弾薬や発射装置も含まれます。旧 CBCAT Fix を手動で導入している場合は、更新前に旧 JAR を退避してください。
+
 ## 0.1.7
 
 - サーバー用 `compose.yaml` テンプレートとドキュメントを、`CF_SLUG: shimae-server-modpack` のみで動作する `AUTO_CURSEFORGE` 構成へ刷新しました（`CF_MODPACK_ZIP`・`CF_EXCLUDE_MODS`・`CF_FORCE_INCLUDE_MODS`・`CF_EXCLUDE_INCLUDE_FILE` の手動管理が不要になります）。

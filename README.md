@@ -69,6 +69,10 @@ uv run --locked python -m unittest discover -s tests -v
 uv run --locked python scripts/build_pack.py --output ./build --packwiz /path/to/packwiz
 ```
 
+### リリースの変更履歴
+
+[CHANGELOG.md](CHANGELOG.md) には過去の履歴を残します。リリース時は [pack/release.json](pack/release.json) の `version` と一致する見出し（例 `## 0.1.7`）の下に、その版の変更点をまとめます。CurseForge の両配布物と新規 GitHub Release には、次の同階層の見出しまでの本文だけが掲載されます。`## 未リリース` の内容は、公開する版の見出しに移してください。
+
 ### MOD依存バージョンのLint
 
 Validate と Submit の preflight は、`ci/mod-dependencies.json` に保存した固定ファイルのメタデータを、クライアント／サーバー別に照合します。NeoForge の宣言範囲を Maven の版比較で判定し、導入済みの任意依存の範囲違反も停止します。Minecraft は起動せず、CI で各 MOD を再ダウンロードしません。

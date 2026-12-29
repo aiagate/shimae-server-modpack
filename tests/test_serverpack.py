@@ -64,9 +64,9 @@ class ServerSetupTests(unittest.TestCase):
     def test_release_config_overrides_and_upgrade_notes(self):
         root = Path(__file__).resolve().parents[1] / 'pack'
         meta, refs, overrides, _ = build_pack.load_inputs(root)
-        self.assertEqual(meta['version'], '0.1.7')
-        self.assertEqual((len(refs['client']), len(refs['server'])), (224, 200))
-        self.assertEqual(len(refs['client'].keys() - refs['server'].keys()), 24)
+        art = {'projectID': 1603954, 'fileID': 10578606, 'required': True}
+        self.assertEqual(refs['client'][1603954], art)
+        self.assertEqual(refs['server'][1603954], art)
         polymorph = {'projectID': 388800, 'fileID': 6794589, 'required': True}
         self.assertEqual(refs['client'][388800], polymorph)
         self.assertEqual(refs['server'][388800], polymorph)
@@ -76,7 +76,9 @@ class ServerSetupTests(unittest.TestCase):
         expected = b'offloadRegionBuilds=true\n'
         pack_validation.checked_override(overrides[streams], streams)
         with zipfile.ZipFile(self.client, 'w') as client:
-            client.writestr('manifest.json', json.dumps({'version': meta['version']}))
+            client.writestr('manifest.json', json.dumps({
+                'version': meta['version'], 'files': list(refs['client'].values()),
+            }))
             client.writestr('modlist.html', '<html>test</html>')
             for name, content in overrides.items():
                 client.writestr(name, content)
@@ -89,7 +91,12 @@ class ServerSetupTests(unittest.TestCase):
 
         with zipfile.ZipFile(self.server) as server:
             readme = server.read('README-SERVER.md').decode()
+            manifest = json.loads(server.read('manifest.json'))
             server_refs = json.loads(server.read('SERVER-REFERENCES.json'))
+        self.assertEqual(manifest['version'], meta['version'])
+        self.assertEqual(server_refs['version'], meta['version'])
+        self.assertIn(f"# Shimae Server Modpack {meta['version']} server setup", readme)
+        self.assertEqual(manifest['files'], list(refs['client'].values()))
         self.assertEqual(server_refs['files'], list(refs['server'].values()))
         self.assertEqual(server_refs['excluded_project_ids'], sorted(refs['client'].keys() - refs['server'].keys()))
         for detail in ('CF_SLUG: shimae-server-modpack', 'docker compose up -d', 'CF_FILE_ID',
