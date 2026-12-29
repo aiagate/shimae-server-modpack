@@ -78,6 +78,13 @@ def config_check(config):
          'reviewed_sha256 must identify the verified client ZIP')
 
 
+def check_private_path(parts):
+    need(not any(p in DENIED or p.startswith('.') or
+                 p.endswith(('.pem', '.key', '.log', '.mca', '.jar', '.zip', '.7z'))
+                 for p in (part.casefold() for part in parts)),
+         'private/runtime/binary archive content is forbidden')
+
+
 def checked_override(content, name):
     """Do not skip comments generically; exempt only reviewed exact comment lines."""
     try:
@@ -130,10 +137,7 @@ def validate(blob, config):
                 need(hashlib.sha256(archive.read(entry)).hexdigest() == ARMORER_SHA256,
                      'Create Armorer archive differs from the reviewed file')
                 continue
-            lower = [p.casefold() for p in parts]
-            need(not any(p in DENIED or p.startswith('.') or
-                         p.endswith(('.pem', '.key', '.log', '.mca', '.jar', '.zip', '.7z'))
-                         for p in lower), 'private/runtime/binary archive content is forbidden')
+            check_private_path(parts)
             if entry.is_dir():
                 need(entry.file_size == 0, 'nonempty ZIP directory')
                 continue

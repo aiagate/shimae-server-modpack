@@ -34,6 +34,8 @@ Minecraft EULA を確認し、同意する場合は `compose.yaml` と同じデ�
 
 起動時に `CF_SLUG` で CurseForge の最新クライアント版を取得し、itzg の既定フィルターを適用します。配布版を固定する場合は `environment` に `CF_FILE_ID` を追加し、CurseForge のクライアント版のファイル ID を指定してください。
 
+サーバー専用の負荷対策設定を適用するには、Server Pack ZIP の `server-overrides/config/` を `compose.yaml` の隣に展開し、Minecraft サービスの `volumes` に `- ./server-overrides/config:/config:ro`、`environment` に `SYNC_SKIP_NEWER_IN_DESTINATION: "false"` を追加してください。起動時に `/data/config` 内の同名ファイルが上書きされます。サーバー停止中に設定ファイルを `/data/config` に直接コピーすることもできます。
+
 Compose は同じポート番号で TCP と UDP を公開します。外部から接続する場合は、ホストのファイアウォールやルーター、TrueNAS の設定でも同じポートの UDP を許可してください。
 
 ## 配布内容
@@ -42,7 +44,7 @@ Compose は同じポート番号で TCP と UDP を公開します。外部か�
 | --- | --- |
 | Minecraft / loader | 1.21.1 / NeoForge（正確なローダー版は [pack/release.json](pack/release.json) および各リリースの manifest を参照） |
 | クライアント | 固定 MOD 参照（[pack/client.refs.json](pack/client.refs.json)）、設定、ライセンス文書 |
-| サーバー | サーバー用 MOD 参照（[pack/server.refs.json](pack/server.refs.json)）、設定、ライセンス文書、Compose と導入手順 |
+| サーバー | サーバー用 MOD 参照（[pack/server.refs.json](pack/server.refs.json)）、共通設定、`server-overrides/config/` のサーバー専用設定、ライセンス文書、Compose と導入手順 |
 
 配布 ZIP に MOD JAR、world、接続先、認証情報は含めません。サーバーの manifest はクライアントと同一です。`SERVER-REFERENCES.json` にはレビュー済みのサーバー用参照と、その参照から除外したクライアント側のプロジェクト ID を記録します。
 

@@ -120,10 +120,13 @@ class PublicationTests(unittest.TestCase):
             args = ['submit_pack.py', '--client', 'client.zip', '--server', 'server.zip',
                     '--client-receipt', str(root/'client.json'), '--server-receipt', str(root/'server.json'),
                     '--receipt', str(receipt), '--mode', 'server_only', '--existing-client-file-id', '101']
+            server_overrides = {'server-overrides/config/server.toml': b'enabled = true\n'}
             with patch.object(sys, 'argv', args), \
                  patch('build_pack.load_inputs', return_value=({'version': 'test'}, {}, {}, 'source')), \
+                 patch('build_pack.load_server_overrides', return_value=server_overrides), \
                  patch('build_pack.runtime_config', return_value=CONFIG), \
-                 patch('build_pack.verify_client', return_value='a'*64), patch('serverpack.verify_prepared'), \
+                 patch('build_pack.verify_client', return_value='a'*64), \
+                 patch('serverpack.verify_prepared') as verify_server, \
                  patch.object(Path, 'read_text', return_value='## test\n- fix'):
                 self.assertEqual(p.main(), 0)
                 plan = json.loads(receipt.read_bytes())
@@ -131,8 +134,18 @@ class PublicationTests(unittest.TestCase):
                 self.assertEqual(plan['server_metadata']['parentFileID'], 101)
                 for key in ('client_metadata', 'server_metadata'):
                     self.assertIs(plan[key]['isMarkedForManualRelease'], False)
+            self.assertEqual(verify_server.call_args.kwargs['server_overrides'], server_overrides)
+            self.assertEqual(set(verify_server.call_args.args[3]['override_sha256']['server']), set(server_overrides))
 
 class ReleaseNotesTests(unittest.TestCase):
+    def test_repository_0_1_9_notes_exclude_older_releases(self):
+        changelog = Path(__file__).resolve().parents[1] / 'CHANGELOG.md'
+        history = changelog.read_text(encoding='utf-8')
+        notes = p.release_notes(history, '0.1.9')
+        self.assertIn('server-overrides/config/', notes)
+        self.assertNotIn('Advanced Rocket Technologies 1.2.0.86', notes)
+        self.assertNotIn('AUTO_CURSEFORGE', notes)
+
     def test_exact_version_preserves_subheadings_and_excludes_other_releases(self):
         history = ('# Changelog\n## 未リリース\n次回\n## 0.1.10\n別の版\n'
                    '## 0.1.1\n\n- 修正\n\n### 移行\n手順\n\n## 0.1.0\n初版')
@@ -169,6 +182,7 @@ class AuthenticationPreflightTests(unittest.TestCase):
                     'GITHUB_REF':'refs/heads/main','CURSEFORGE_SUBMISSION_ENABLED':'true',
                     'CURSEFORGE_API_TOKEN':'synthetic-token'}), \
                  patch('build_pack.load_inputs',return_value=({'version':'synthetic-next'}, {}, {}, 'source')), patch('build_pack.runtime_config',return_value=config), \
+                 patch('build_pack.load_server_overrides', return_value={}), \
                  patch('build_pack.verify_client',return_value='a'*64), \
                  patch('build_pack.policy',return_value={}), \
                  patch('serverpack.verify_prepared'), \
@@ -187,6 +201,7 @@ class RepositoryValidationTests(unittest.TestCase):
                 '--server',str(root/'server.zip'),'--server-receipt',str(root/'server.json'),
                 '--receipt',str(root/'receipt.json'),'--submit']
             with patch.object(sys,'argv',args),patch('build_pack.load_inputs',return_value=({'version':'0.0.2'},{},{},'source')), \
+                 patch('build_pack.load_server_overrides', return_value={}), \
                  patch('build_pack.verify_client',side_effect=pack_validation.Invalid('changed source bytes')), \
                  patch.object(p,'publish_github') as github,patch.object(p,'publish') as publisher:
                 self.assertEqual(p.main(),1)
@@ -206,6 +221,7 @@ class VersionVariantPublicationTests(unittest.TestCase):
                     'GITHUB_REF':'refs/heads/main','CURSEFORGE_SUBMISSION_ENABLED':'true',
                     'CURSEFORGE_API_TOKEN':'synthetic-token'}), \
                  patch('build_pack.load_inputs',return_value=({'version':'synthetic-next'}, {}, {}, 'source')), patch('build_pack.runtime_config',return_value=dict(CONFIG)), \
+                 patch('build_pack.load_server_overrides', return_value={}), \
                  patch('build_pack.verify_client',return_value='a'*64), \
                  patch('build_pack.policy',return_value={}), \
                  patch('serverpack.verify_prepared'), \

@@ -26,7 +26,27 @@ IMMERSIVE_TACZ = 1152431
 def digest(blob): return hashlib.sha256(blob).hexdigest()
 
 
-def load_inputs(root=Path('pack')):
+def load_server_overrides(root=Path('pack')) -> dict[str, bytes]:
+    directory = root / 'server-overrides'
+    r.need(not directory.is_symlink(), 'source symlink forbidden')
+    if not directory.exists():
+        return {}
+    r.need(directory.is_dir(), 'regular server-overrides directory required')
+    overrides = {}
+    for path in sorted(directory.rglob('*'), key=lambda path: path.as_posix()):
+        r.need(not path.is_symlink(), 'source symlink forbidden')
+        if path.is_dir():
+            continue
+        r.need(path.is_file(), 'regular server override file required')
+        name = path.relative_to(root).as_posix()
+        pack.check_server_override_path(name)
+        blob = path.read_bytes()
+        r.checked_override(blob, name)
+        overrides[name] = blob
+    return overrides
+
+
+def load_inputs(root=Path('pack'), *, server_overrides=None):
     r.need(root.is_dir() and not root.is_symlink() and
         (root/'overrides').is_dir() and not (root/'overrides').is_symlink(), 'regular source directories required')
     for name in ('release.json','client.refs.json','server.refs.json','migration.json'):
@@ -49,6 +69,9 @@ def load_inputs(root=Path('pack')):
         r.need(not path.is_symlink(), 'source symlink forbidden')
         if path.is_file(): overrides[path.relative_to(root).as_posix()]=path.read_bytes()
     r.need(overrides,'reviewed repository overrides required')
+    if server_overrides is None:
+        server_overrides = load_server_overrides(root)
+    pack.check_server_override_overlap(overrides, server_overrides)
     migration=r.parse_json((root/'migration.json').read_bytes())
     r.need(migration['schema_version']==1 and migration['module_version']==MODULE and
         migration['go_version']==GO_VERSION,'builder pin differs')
@@ -57,7 +80,10 @@ def load_inputs(root=Path('pack')):
         r.need(IMMERSIVE_TACZ in refs['server'] and r.ARMORER_PATH not in overrides,
                'Create Armorer requires shared integration and a build-time download')
         hashes[r.ARMORER_PATH] = r.ARMORER_SHA256
-    source_sha=digest(json.dumps({'metadata':meta,'refs':refs,'overrides':hashes},sort_keys=True).encode())
+    source = {'metadata': meta, 'refs': refs, 'overrides': hashes}
+    if server_overrides:
+        source['server_overrides'] = {n: digest(b) for n, b in server_overrides.items()}
+    source_sha = digest(json.dumps(source, sort_keys=True).encode())
     cfg=runtime_config(meta,'0'*64)
     r.config_check(cfg)
     return meta,refs,overrides,source_sha
@@ -70,8 +96,11 @@ def runtime_config(meta,client_sha):
         'reviewed_sha256':client_sha}
 
 
-def policy(overrides):
-    return {'override_sha256':{'client':{n:digest(b) for n,b in overrides.items()}}}
+def policy(overrides, server_overrides=None):
+    hashes = {'client': {n: digest(b) for n, b in overrides.items()}}
+    if server_overrides:
+        hashes['server'] = {n: digest(b) for n, b in server_overrides.items()}
+    return {'override_sha256': hashes}
 
 
 def verify_tool(binary,go='go'):
@@ -143,7 +172,11 @@ def verify_client(client,receipt,inputs):
 
 
 def build(root,output,binary,go='go'):
-    inputs=load_inputs(root);meta,refs,overrides,source_sha=inputs
+    return _build_client(output, binary, go, load_inputs(root))
+
+
+def _build_client(output, binary, go, inputs):
+    meta, refs, overrides, source_sha = inputs
     r.need(not output.exists(),'use new build directory');output.mkdir(parents=True)
     verify_tool(binary,go)
     with tempfile.TemporaryDirectory() as temp:
@@ -171,15 +204,21 @@ def main():
     parser.add_argument('--go',default='go')
     args=parser.parse_args()
     try:
-        client,receipt=build(args.root,args.output,args.packwiz,args.go)
         import serverpack
-        meta,refs,overrides,source_sha=load_inputs(args.root)
+
+        server_overrides = load_server_overrides(args.root)
+        inputs = load_inputs(args.root, server_overrides=server_overrides)
+        meta, refs, overrides, _ = inputs
+        client, receipt = _build_client(args.output, args.packwiz, args.go, inputs)
+        override_policy = policy(overrides, server_overrides)
         server=args.output/f'shimae-server-modpack-{meta["version"]}-serverpack.zip'
-        serverpack.write_zip(server,serverpack.blobs(client,policy(overrides),refs,meta['version']))
+        serverpack.write_zip(server, serverpack.blobs(client, override_policy, refs, meta['version'],
+                                                      server_overrides=server_overrides))
         record=dict(schema_version=1,version=meta['version'],client_sha256=receipt['sha256'],
             sha256=serverpack.sha(server),size_bytes=server.stat().st_size,filename=server.name,
             format='manifest-installer-input',runtime_verified=False)
-        serverpack.verify_prepared(server,record,client,policy(overrides),meta['version'],refs)
+        serverpack.verify_prepared(server, record, client, override_policy, meta['version'], refs,
+                                   server_overrides=server_overrides)
         (args.output/'server.json').write_text(json.dumps(record,indent=2)+'\n')
         print(json.dumps({'client':receipt,'server':record},indent=2))
     except (r.Invalid,OSError,ValueError,KeyError,subprocess.CalledProcessError,zipfile.BadZipFile):

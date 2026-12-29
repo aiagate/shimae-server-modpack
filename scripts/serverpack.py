@@ -7,6 +7,7 @@ import json
 import re
 import zipfile
 
+import pack_io
 import pack_validation
 
 
@@ -22,10 +23,19 @@ EXCLUDED_CONFIGS = frozenset(('MouseTweaks.cfg', 'aeronautics_windsound-client.t
 EXCLUDED_CONFIG_DIRS = frozenset(('sound_physics_remastered', 'xaero'))
 
 
-def blobs(client, policy, refs, version):
+def blobs(client, policy, refs, version, server_overrides=None):
     pack_validation.need(isinstance(version,str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,79}',version),
                  'unsafe release version')
+    server_overrides = server_overrides or {}
+    expected_hashes = policy['override_sha256'].get('server', {})
+    pack_validation.need({n: hashlib.sha256(b).hexdigest() for n, b in server_overrides.items()} == expected_hashes,
+                         'server overrides differ from the reviewed policy')
     with zipfile.ZipFile(client) as archive:
+        client_names = archive.namelist()
+        pack_io.check_server_override_overlap(client_names, server_overrides)
+        for name, blob in server_overrides.items():
+            pack_io.check_server_override_path(name)
+            pack_validation.checked_override(blob, name)
         manifest = archive.read('manifest.json')
         pack_validation.need(pack_validation.parse_json(manifest)['version'] == version, 'client manifest version mismatch')
         # Use the reviewed server refs/settings.
@@ -39,13 +49,14 @@ def blobs(client, policy, refs, version):
         pack_validation.need(paths and all(n.startswith('overrides/config/') for n in paths),
                      'server settings must be reviewed config paths')
         paths.update(notices)
-        if pack_validation.ARMORER_PATH in archive.namelist():
+        if pack_validation.ARMORER_PATH in client_names:
             paths[pack_validation.ARMORER_PATH] = pack_validation.ARMORER_SHA256
         files = {n: archive.read(n) for n in paths}
         pack_validation.need(all(hashlib.sha256(files[n]).hexdigest() == h for n,h in paths.items()),
                      'server config differs from the verified client; review policy first')
         files['manifest.json'] = manifest
         files['modlist.html'] = archive.read('modlist.html')
+    files.update(server_overrides)
     excluded = sorted(set(refs['client']) - set(refs['server']))
     files['compose.yaml'] = b'''services:
   minecraft:
@@ -65,6 +76,33 @@ volumes:
 '''
     files['SERVER-REFERENCES.json'] = (json.dumps({'schema_version':1,'version':version,
         'files':list(refs['server'].values()), 'excluded_project_ids':excluded},indent=2)+'\n').encode()
+    server_config_notes = '''## Server-only performance configs
+
+The Server Pack ZIP ships `servercore/config.yml`, `servercore/optimizations.yml`,
+`c2me.toml`, `DistantHorizons.toml` and `krypton_fnp.yaml` under
+`server-overrides/config/`. Client rendering and thread settings are kept
+separate in the client installation.
+
+For `itzg/minecraft-server` with `TYPE: AUTO_CURSEFORGE`, extract
+`server-overrides/config` next to `compose.yaml`. Add
+`- ./server-overrides/config:/config:ro` under the Minecraft service's
+`volumes` and `SYNC_SKIP_NEWER_IN_DESTINATION: "false"` under `environment`.
+Itzg will copy these files to `/data/config` on startup, overwriting matching
+files. You can also copy the contents directly into `/data/config` while
+the server is stopped.
+
+Distant Horizons uses `generatorPlan = "DISABLED"` to disable server-side LOD
+generation. `synchronizeOnLoad = true` keeps existing LODs syncing to clients.
+If you re-enable server-side LOD generation with C2ME 0.4.0-alpha.0.124, set
+`useDensityFunctionCompiler = false` under `[vanillaWorldGenOptimizations]`
+in `c2me.toml` to avoid the `c2me_opts_dfc` `ClassCastException`.
+
+Chunky 1.4.23 remains omitted after the C2ME chunk load event error in
+0.0.6. To pregenerate chunks, temporarily install a compatible pregenerator
+JAR on the server during maintenance, run pregeneration and remove the JAR
+before reopening the server.
+
+''' if server_overrides else ''
     files['README-SERVER.md'] = f'''# Shimae Server Modpack {version} server setup
 
 1. Extract `compose.yaml` into an empty directory. It uses
@@ -87,7 +125,7 @@ The archive includes the verified client `manifest.json`, `modlist.html`,
 reviewed `overrides/` and `SERVER-REFERENCES.json`. The latter records the
 curated server references and the project IDs excluded from that list.
 
-## Optional settings
+{server_config_notes}## Optional settings
 
 - To pin a release, set `CF_FILE_ID` under `environment` to the file ID of
   the CurseForge client release. Change that ID when you want to upgrade.
@@ -239,10 +277,10 @@ def write_zip(output, files):
             archive.writestr(info, content)
 
 
-def verify_prepared(server, receipt, client, policy, version, refs):
+def verify_prepared(server, receipt, client, policy, version, refs, server_overrides=None):
     pack_validation.need(server.is_file() and not server.is_symlink() and
         server.stat().st_size <= pack_validation.MAX_ZIP, 'invalid server setup file/size')
-    expected=blobs(client,policy,refs,version)
+    expected=blobs(client, policy, refs, version, server_overrides=server_overrides)
     with zipfile.ZipFile(server) as archive:
         pack_validation.need(len(archive.infolist()) == len(expected) and
                      set(archive.namelist()) == set(expected), 'unexpected server setup entries')

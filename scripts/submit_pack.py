@@ -302,16 +302,17 @@ def main():
     args = parser.parse_args()
     try:
         import build_pack
-        inputs = build_pack.load_inputs()
-        meta, refs, overrides, source_sha = inputs
+        server_overrides = build_pack.load_server_overrides()
+        inputs = build_pack.load_inputs(server_overrides=server_overrides)
+        meta, refs, overrides, _ = inputs
         client_sha = build_pack.verify_client(args.client,
             pack_validation.parse_json(args.client_receipt.read_bytes()), inputs)
-        policy = build_pack.policy(overrides)
+        policy = build_pack.policy(overrides, server_overrides)
         configs = {'client': build_pack.runtime_config(meta, client_sha)}
         lock = {'version': meta['version']}
         server = pack_validation.parse_json(args.server_receipt.read_bytes())
         serverpack.verify_prepared(args.server, server, args.client,
-            policy, lock['version'], refs)
+            policy, lock['version'], refs, server_overrides=server_overrides)
         identity = fingerprint(configs['client']['project_id'], lock['version'], client_sha, server['sha256'])
         try:
             notes = release_notes(Path('CHANGELOG.md').read_text(encoding='utf-8'), lock['version'])

@@ -1,0 +1,7 @@
+version = 3
+globalExecutorParallelism = 3
+threadPoolPriorityPreset = "LOW"
+
+[noTickViewDistance]
+maxConcurrentChunkLoads = 10
+chunkSendingSpeedMultiplierPercentage = 100

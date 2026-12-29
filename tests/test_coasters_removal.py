@@ -17,6 +17,7 @@ REMAP = 'overrides/config/remapids/remaps/createcoasters.json'
 class CoastersRemovalTests(unittest.TestCase):
     def test_removal_and_block_migration(self):
         meta, refs, client, _ = build_pack.load_inputs(ROOT)
+        server_overrides = build_pack.load_server_overrides(ROOT)
         for side in ('client', 'server'):
             self.assertNotIn(1298151, refs[side])  # Create Coasters
             for pid in (1493230, 646668, 1601871):  # Remap IDs, Big Cannons, Coasters Simulated
@@ -29,7 +30,8 @@ class CoastersRemovalTests(unittest.TestCase):
                 archive.writestr('modlist.html', '<ul></ul>')
                 for name, blob in client.items():
                     archive.writestr(name, blob)
-            server = serverpack.blobs(path, build_pack.policy(client), refs, meta['version'])
+            server = serverpack.blobs(path, build_pack.policy(client, server_overrides), refs, meta['version'],
+                                      server_overrides=server_overrides)
 
         for files in (client, server):
             self.assertFalse(any(n.startswith('overrides/config/openloader/packs/shimae_coasters/')

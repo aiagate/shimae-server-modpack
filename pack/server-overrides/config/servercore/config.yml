@@ -1,0 +1,18 @@
+features:
+  prevent-moving-into-unloaded-chunks: true
+
+activation-range:
+  enabled: true
+  use-vertical-range: true
+
+dynamic:
+  enabled: true
+  target-mspt: 35
+  default-values:
+    CHUNK_TICK_DISTANCE: 6
+    MOBCAP_PERCENTAGE: 100
+  dynamic-settings:
+    - {setting: CHUNK_TICK_DISTANCE, max: 6, min: 3, increment: 1, interval: 15}
+    - {setting: MOBCAP_PERCENTAGE, max: 100, min: 50, increment: 10, interval: 15}
+    - {setting: SIMULATION_DISTANCE, max: 6, min: 4, increment: 1, interval: 15}
+    - {setting: VIEW_DISTANCE, max: 8, min: 5, increment: 1, interval: 150}

@@ -88,6 +88,72 @@ class NativePackTests(unittest.TestCase):
     def test_source_symlink_rejected_before_read(self):
         (self.root/'overrides/config/link.toml').symlink_to(self.root/'release.json')
         with self.assertRaises(pack_validation.Invalid):n.load_inputs(self.root)
+
+    def test_server_overrides_change_source_hash_without_changing_client_inputs(self):
+        before = n.load_inputs(self.root)
+        self.assertEqual(n.load_server_overrides(self.root), {})
+        directory = self.root / 'server-overrides/config'
+        directory.mkdir(parents=True)
+        (directory / 'z.toml').write_bytes(self.config)
+        (directory / 'a.toml').write_bytes(self.config)
+        self.assertEqual(list(n.load_server_overrides(self.root)),
+                         ['server-overrides/config/a.toml', 'server-overrides/config/z.toml'])
+        after = n.load_inputs(self.root)
+        self.assertEqual(before[:3], after[:3])
+        self.assertNotEqual(before[3], after[3])
+        (directory / 'a.toml').write_bytes(b'enabled = false\n')
+        self.assertNotEqual(after[3], n.load_inputs(self.root)[3])
+
+    def test_overlapping_server_override_rejected(self):
+        directory = self.root / 'server-overrides/config'
+        directory.mkdir(parents=True)
+        (directory / 'example.toml').write_bytes(self.config)
+        with self.assertRaisesRegex(pack_validation.Invalid, 'overlapping'):
+            n.load_inputs(self.root)
+
+    def test_invalid_server_override_paths_and_content_rejected(self):
+        for name, data in (
+            ('README.txt', self.config),
+            ('config/.hidden/prefs.toml', self.config),
+            ('config/Logs/prefs.toml', self.config),
+            ('config/backup.ZIP', self.config),
+            ('config/prefs.toml.bak', self.config),
+            ('config/prefs.toml', b'# https://private.example\n'),
+        ):
+            with self.subTest(name=name):
+                path = self.root / 'server-overrides' / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                with self.assertRaises(pack_validation.Invalid):
+                    n.load_server_overrides(self.root)
+                path.unlink()
+
+    def test_server_override_root_must_be_regular_directory(self):
+        path = self.root / 'server-overrides'
+        path.write_bytes(self.config)
+        with self.assertRaises(pack_validation.Invalid):
+            n.load_server_overrides(self.root)
+        path.unlink()
+        path.symlink_to(self.root / 'missing')
+        with self.assertRaises(pack_validation.Invalid):
+            n.load_server_overrides(self.root)
+
+    def test_server_override_nested_symlink_rejected(self):
+        directory = self.root / 'server-overrides/config'
+        directory.mkdir(parents=True)
+        (directory / 'link').symlink_to(self.root / 'overrides/config', target_is_directory=True)
+        with self.assertRaises(pack_validation.Invalid):
+            n.load_server_overrides(self.root)
+
+    def test_client_verifier_rejects_server_override_entry(self):
+        name = 'server-overrides/config/server.toml'
+        file = self.root / name
+        file.parent.mkdir(parents=True)
+        file.write_bytes(self.config)
+        client, receipt, inputs = self.export(extra={name: self.config})
+        with self.assertRaises(pack_validation.Invalid):
+            n.verify_client(client, receipt, inputs)
+
     def test_repack_preserves_manifest_bytes_and_is_reproducible(self):
         client,_,_=self.export(); other=self.root.parent/'again.zip';n.canonical_zip(self.root.parent/'raw.zip',other)
         self.assertEqual(client.read_bytes(),other.read_bytes())
@@ -99,11 +165,16 @@ class NativePackTests(unittest.TestCase):
         with patch('subprocess.check_output',return_value=raw.replace(n.MODULE,'other').encode()),self.assertRaises(pack_validation.Invalid):
             n.verify_tool(Path('binary'))
     def test_export_staging_has_fixed_ids_no_fabricated_download_hashes(self):
+        directory = self.root / 'server-overrides/config'
+        directory.mkdir(parents=True)
+        (directory / 'server.toml').write_bytes(self.config)
         meta,refs,overrides,_=n.load_inputs(self.root);stage=self.root.parent/'stage';stage.mkdir()
         n.stage(stage,meta,refs,overrides)
         text=(stage/'mods/2.pw.toml').read_text()
         self.assertIn('side = "client"',text);self.assertIn('file-id = 200',text)
         self.assertNotIn('[download]',text)
         self.assertEqual((stage/'config/example.toml').read_bytes(),self.config)
+        self.assertFalse((stage / 'config/server.toml').exists())
+        self.assertFalse((stage / 'server-overrides').exists())
 
 if __name__=='__main__':unittest.main()

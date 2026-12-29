@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9
+
+- ServerCore（`config.yml`、`optimizations.yml`）、C2ME、Distant Horizons、Krypton FNP の負荷対策設定を `pack/server-overrides/config/` に追加しました。Server Pack ZIP の `server-overrides/config/` に収録し、クライアント ZIP には含めません。
+- クライアント・サーバーの両方で Distant Horizons を 3.4.0 から 3.5.0（508933 / 10567583）に更新しました。C2ME は NeoForge 1.21.1 向けの最新版 `0.4.0-alpha.0.124+1.21.1` を維持します。
+- `DistantHorizons.toml` で `generatorPlan = "DISABLED"` を設定し、サーバー側の LOD 生成時に `c2me_opts_dfc` の `ClassCastException` で低速な処理に切り替わる問題を回避します。`synchronizeOnLoad = true` で既存 LOD の同期を維持します。
+- 共通設定に `immersive_gateways.json` を追加し、ポータルの自動生成を無効化しました。既存ワールドの地形生成に使う設定キーは維持し、`streamsreflowing.properties` に負荷対策の設定を追加しました。
+- Chunky の NeoForge 1.21.1 対応版は引き続き 1.4.23 のため、0.0.6 で除外した構成を維持します。
+
 ## 0.1.8
 
 - CBC Advanced Technologies の重機関砲発射時に起きるクラッシュ対策として、クライアントとサーバーの両方に Advanced Rocket Technologies 1.2.0.86（1603954 / 10578606）を追加しました。新しい弾薬や発射装置も含まれます。旧 CBCAT Fix を手動で導入している場合は、更新前に旧 JAR を退避してください。

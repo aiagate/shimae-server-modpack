@@ -1,0 +1,21 @@
+_version = 6
+
+[common.worldGenerator]
+generatorPlan = "DISABLED"
+chunkGeneratorMode = "PRE_EXISTING_ONLY"
+limitIfServerUnhealthy = true
+pauseIfMovingQuickly = true
+
+[common.multiThreading]
+numberOfThreads = 1
+threadRunTimeRatio = "0.25"
+threadPriority = 1
+
+[server]
+synchronizeOnLoad = true
+maxGenerationRequestDistance = 128
+maxSyncOnLoadRequestDistance = 128
+generationRequestRateLimit = 2
+syncOnLoadRateLimit = 10
+playerBandwidthLimit = 250
+enableRealTimeUpdates = false
