@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+- Tom's Simple Storage の設定 `toms_storage-server.toml` を追加し、Basic Inventory Hopper の搬送クールダウンを `basicHopperCooldown = 2` で既定の10ティックから2ティックに短縮しました。
+- MOD の競合を解消するため、クライアントとサーバーの両方から Saturn 0.1.5（670986 / 6139965）を削除しました。
+- 上書き更新では、クライアントとサーバーの `mods/` に残っている `saturn-mc1.21.1-0.1.5.jar` を削除してください。
+- MOD とシェーダーを52件更新しました（両側共通44件・クライアント専用8件、うち安定版49件・既存の beta 系列3件）。
+- 両側共通では、Sable 2.0.7、ModernFix 5.29.2、Hollowmarch 1.4.0、Sophisticated Storage 1.6.33・Backpacks 3.26.30・Core 1.5.56、Supplementaries 4.1.10、Moonlight Lib 3.9.12 を更新しました。Create 系では Dragons Plus 1.11.10、Immersive Tacz Integration 1.8、Electro Energetics 1.1.5、Pipes'n Physics 3.4.0、Aeronautics 向けアドオンなどを更新しました。
+- クライアント専用では Sodium 0.8.15、Solas Shader V3.10、Complementary Shaders - Unbound r5.10.1 などを更新しました。Create: Loconautics 0.1.5BETA、MezzConfig 0.7.6、Sound Physics Remastered 1.5.5 は beta 系列での更新です。
+- Clutter No More 3.1.1、Create Deco 2.1.3、NeoForge 21.1.266 を維持します。上書き導入時は、更新対象の MOD の旧 JAR を対象側の `mods/` から退避してから導入してください。
+
 ## 0.1.9
 
 - ServerCore（`config.yml`、`optimizations.yml`）、C2ME、Distant Horizons、Krypton FNP の負荷対策設定を `pack/server-overrides/config/` に追加しました。Server Pack ZIP の `server-overrides/config/` に収録し、クライアント ZIP には含めません。

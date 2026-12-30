@@ -138,13 +138,15 @@ class PublicationTests(unittest.TestCase):
             self.assertEqual(set(verify_server.call_args.args[3]['override_sha256']['server']), set(server_overrides))
 
 class ReleaseNotesTests(unittest.TestCase):
-    def test_repository_0_1_9_notes_exclude_older_releases(self):
+    def test_repository_0_2_0_notes_exclude_older_releases(self):
         changelog = Path(__file__).resolve().parents[1] / 'CHANGELOG.md'
         history = changelog.read_text(encoding='utf-8')
-        notes = p.release_notes(history, '0.1.9')
-        self.assertIn('server-overrides/config/', notes)
-        self.assertNotIn('Advanced Rocket Technologies 1.2.0.86', notes)
-        self.assertNotIn('AUTO_CURSEFORGE', notes)
+        notes = p.release_notes(history, '0.2.0')
+        self.assertIn('`toms_storage-server.toml`', notes)
+        self.assertIn('`basicHopperCooldown = 2`', notes)
+        self.assertNotIn('## 0.2.0', notes)
+        self.assertNotIn('## 0.1.9', notes)
+        self.assertNotIn('server-overrides/config/', notes)
 
     def test_exact_version_preserves_subheadings_and_excludes_other_releases(self):
         history = ('# Changelog\n## 未リリース\n次回\n## 0.1.10\n別の版\n'

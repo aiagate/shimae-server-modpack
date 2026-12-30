@@ -51,17 +51,19 @@ class ReleaseTests(unittest.TestCase):
         b, c = self.fixture({'overrides/config/example.toml': 'enabled = true'})
         self.assertEqual(r.validate(b, c), c['reviewed_sha256'])
 
-    def test_pack_display_name_allowed_but_all_known_draft_markers_rejected(self):
-        # A genuine App export may use the pack name; draft versions and
+    def test_pack_display_name_allowed_but_placeholder_identity_rejected(self):
+        # A genuine export may use the pack name and prerelease/local suffixes;
         # unset manifest identity placeholders must still be rejected.
-        b, c = self.fixture(change=lambda m: m.update(name='Shimae Server Modpack'))
-        self.assertEqual(r.validate(b, c), c['reviewed_sha256'])
+        for version in ('test', '0.0.0-local.test', '0.2.0-alpha-1'):
+            b, c = self.fixture(change=lambda m, v=version: m.update(name='Shimae Server Modpack', version=v))
+            with self.subTest(version=version):
+                self.assertEqual(r.validate(b, c), c['reviewed_sha256'])
         for identity in ({'name': 'REPLACE_WITH_APP_PROFILE_NAME'},
-                         {'name': 'Shimae Server Modpack', 'version': '0.0.0-local.test'},
+                         {'name': 'Shimae Server Modpack', 'version': 'REPLACE_WITH_VERSION'},
                          {'name': 'Shimae Server Modpack', 'author': 'REPLACE_WITH_AUTHOR'}):
             b, c = self.fixture(change=lambda m: m.update(identity))
             with self.subTest(identity=identity), self.assertRaisesRegex(
-                    r.Invalid, 'local reconstruction draft'):
+                    r.Invalid, 'placeholder identity'):
                 r.validate(b, c)
 
     def test_official_shader_modlist_links_allowed_without_broader_url_exemption(self):

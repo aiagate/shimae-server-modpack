@@ -66,7 +66,12 @@ class ServerSetupTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1] / 'pack'
         meta, refs, overrides, _ = build_pack.load_inputs(root)
         server_overrides = build_pack.load_server_overrides(root)
-        self.assertEqual(meta['version'], '0.1.9')
+        self.assertEqual(meta['version'], '0.2.0')
+        clutter_no_more = {'projectID': 1339454, 'fileID': 9397567, 'required': True}
+        for side in ('client', 'server'):
+            with self.subTest(side=side):
+                self.assertNotIn(670986, refs[side])
+                self.assertEqual(refs[side][1339454], clutter_no_more)
         art = {'projectID': 1603954, 'fileID': 10578606, 'required': True}
         self.assertEqual(refs['client'][1603954], art)
         self.assertEqual(refs['server'][1603954], art)
@@ -79,6 +84,7 @@ class ServerSetupTests(unittest.TestCase):
         self.assertEqual(refs['server'][887484], {'projectID': 887484, 'fileID': 7976140, 'required': True})
         streams = 'overrides/config/streamsreflowing.properties'
         gateways = 'overrides/config/immersive_gateways.json'
+        toms_storage = 'overrides/config/toms_storage-server.toml'
         expected_streams = b'''alignReadPoints=true
 offloadRegionBuilds=true
 helpPrepareRegions=true
@@ -109,6 +115,10 @@ serverStreamParticles=false
             with self.subTest(pack=path.name), zipfile.ZipFile(path) as archive:
                 self.assertEqual(archive.read(streams), expected_streams)
                 self.assertEqual(archive.read(gateways), overrides[gateways])
+                hopper_config = archive.read(toms_storage)
+                self.assertEqual(hopper_config, overrides[toms_storage])
+                pack_validation.checked_override(hopper_config, toms_storage)
+                self.assertEqual(tomllib.loads(hopper_config.decode()), {'basicHopperCooldown': 2})
                 portal_config = pack_validation.parse_json(archive.read(gateways))
                 self.assertIs(portal_config.pop('generatePortalsAutomatically'), False)
                 self.assertEqual(len(portal_config.pop('colors')), 69)

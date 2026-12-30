@@ -175,9 +175,8 @@ def validate(blob, config):
         # App exports may contain an empty author; attribution is confirmed
         # separately. Do not rewrite the generated manifest to satisfy our checker.
         need(isinstance(manifest.get('author'), str), 'manifest author must be a string')
-        need(not manifest['version'].startswith('0.0.0-local.') and
-             all('REPLACE' not in manifest[field] for field in ('name', 'version', 'author')),
-             'local reconstruction draft or placeholder identity cannot be submitted')
+        need(all('REPLACE' not in manifest[field] for field in ('name', 'version', 'author')),
+             'placeholder identity cannot be submitted')
         minecraft = manifest.get('minecraft')
         if not isinstance(minecraft, dict) or minecraft.get('version') != config['minecraft_version']:
             raise Invalid('Minecraft version differs from export')

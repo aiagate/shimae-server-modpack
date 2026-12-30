@@ -57,7 +57,7 @@ class NativePackTests(unittest.TestCase):
         client,receipt,inputs=self.export(extra={'overrides/mods/not-a-real.jar':b'test'})
         with self.assertRaises(pack_validation.Invalid):n.verify_client(client,receipt,inputs)
     def test_armorer_is_pinned_and_copied_to_server(self):
-        self.refs.insert(0, {'projectID': n.IMMERSIVE_TACZ, 'fileID': 9684241, 'required': True})
+        self.refs.insert(0, {'projectID': n.IMMERSIVE_TACZ, 'fileID': 10661356, 'required': True})
         for side in ('client', 'server'):
             (self.root/f'{side}.refs.json').write_text(json.dumps({'files': self.refs}))
         data = b'PK\x00synthetic gunpack'
