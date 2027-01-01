@@ -1,5 +1,9 @@
 # Changelog
 
+## 未リリース
+
+- クライアントとサーバーの両方に Functional Storage 1.5.8 と前提 MOD の Titanium 4.0.58（ベータ版）を追加しました。
+
 ## 0.2.0
 
 - Tom's Simple Storage の設定 `toms_storage-server.toml` を追加し、Basic Inventory Hopper の搬送クールダウンを `basicHopperCooldown = 2` で既定の10ティックから2ティックに短縮しました。
