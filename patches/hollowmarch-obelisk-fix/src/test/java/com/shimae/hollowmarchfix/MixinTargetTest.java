@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
@@ -13,21 +11,15 @@ import java.lang.reflect.Modifier;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -35,55 +27,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 class MixinTargetTest {
-    @Test
-    void wrapsBothBlockStateLookupsInOutputSignalUpdate() throws ReflectiveOperationException, IOException {
-        Method update = Level.class.getDeclaredMethod("updateNeighbourForOutputSignal", BlockPos.class, Block.class);
-        assertEquals(void.class, update.getReturnType());
-        Method getBlockState = Level.class.getDeclaredMethod("getBlockState", BlockPos.class);
-        assertEquals(BlockState.class, getBlockState.getReturnType());
-        String levelOwner = Type.getInternalName(Level.class);
-        String updateDescriptor = Type.getMethodDescriptor(update);
-        String lookupDescriptor = Type.getMethodDescriptor(getBlockState);
-
-        ClassNode level = readClass(levelOwner + ".class", 0);
-        MethodNode updateBytecode = level.methods.stream()
-            .filter(method -> method.name.equals(update.getName()) && method.desc.equals(updateDescriptor))
-            .findFirst()
-            .orElseThrow();
-        int lookups = 0;
-        for (var instruction : updateBytecode.instructions) {
-            if (instruction instanceof MethodInsnNode call && call.name.equals(getBlockState.getName())) {
-                assertEquals(Opcodes.INVOKEVIRTUAL, call.getOpcode());
-                assertEquals(levelOwner, call.owner);
-                assertEquals(lookupDescriptor, call.desc);
-                lookups++;
-            }
-        }
-        assertEquals(2, lookups);
-
-        ClassNode mixin = readClass("com/shimae/hollowmarchfix/mixin/LevelOutputSignalMixin.class",
-            ClassReader.SKIP_CODE);
-        AnnotationNode target = annotation(mixin.invisibleAnnotations, Mixin.class);
-        assertEquals(List.of(Type.getType(Level.class)), value(target, "value"));
-        assertEquals(false, value(target, "remap"));
-
-        List<MethodNode> handlers = mixin.methods.stream().filter(method -> method.visibleAnnotations != null).toList();
-        assertEquals(1, handlers.size());
-        MethodNode handler = handlers.getFirst();
-        assertEquals(Modifier.PRIVATE, handler.access);
-        assertEquals(Type.getMethodDescriptor(Type.getType(BlockState.class), Type.getType(Level.class),
-            Type.getType(BlockPos.class), Type.getType(Operation.class)), handler.desc);
-        AnnotationNode wrap = annotation(handler.visibleAnnotations, WrapOperation.class);
-        assertEquals(List.of(update.getName() + updateDescriptor), value(wrap, "method"));
-        assertEquals(false, value(wrap, "remap"));
-        assertEquals(lookups, value(wrap, "require"));
-        List<?> points = (List<?>) value(wrap, "at");
-        assertEquals(1, points.size());
-        AnnotationNode point = (AnnotationNode) points.getFirst();
-        assertEquals("INVOKE", value(point, "value"));
-        assertEquals("L" + levelOwner + ";" + getBlockState.getName() + lookupDescriptor, value(point, "target"));
-    }
-
     @ParameterizedTest
     @CsvSource({
         "SeaObeliskBlock, SeaObeliskLogic, true",

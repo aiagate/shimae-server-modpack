@@ -8,8 +8,7 @@ import net.neoforged.fml.common.Mod;
 public final class HollowmarchObeliskFixMod {
     public HollowmarchObeliskFixMod() {
         LogUtils.getLogger().info(
-            "Hollowmarch obelisk sync chunk load fix active (Sea/Traveler scan interval: {} ticks) and "
-                + "Level#updateNeighbourForOutputSignal unloaded-chunk guard active",
+            "Hollowmarch obelisk sync chunk load fix active (Sea/Traveler scan interval: {} ticks)",
             ObeliskScanHelper.SCAN_INTERVAL);
     }
 }

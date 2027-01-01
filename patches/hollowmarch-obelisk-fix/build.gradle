@@ -19,9 +19,9 @@ neoForge {
     addModdingDependenciesTo sourceSets.test
 }
 
-def hollowmarchUrl = 'https://mediafilez.forgecdn.net/files/8352/115/hollowmarch-1.3.0-mc1.21.1-neoforge.jar'
-def hollowmarchSha256 = '34fa41e84baf98412ff2bcb389fd7bba870594ffc4204dc99a33d86278608d85'
-def hollowmarchJar = layout.buildDirectory.file('dependencies/hollowmarch-1.3.0.jar')
+def hollowmarchUrl = 'https://mediafilez.forgecdn.net/files/10534/386/hollowmarch-1.4.0-mc1.21.1-neoforge.jar'
+def hollowmarchSha256 = '30a2bb92a287018c9931d2bdba5b972a63cd3b279ab4a11bd86021aa8baea285'
+def hollowmarchJar = layout.buildDirectory.file('dependencies/hollowmarch-1.4.0.jar')
 def downloadHollowmarch = tasks.register('downloadHollowmarch') {
     inputs.property('url', hollowmarchUrl)
     inputs.property('sha256', hollowmarchSha256)
@@ -61,7 +61,6 @@ dependencies {
     testImplementation files(downloadHollowmarch)
     testImplementation platform('org.junit:junit-bom:5.12.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'org.ow2.asm:asm-tree:9.8'
     testImplementation 'org.mockito:mockito-core:5.18.0'

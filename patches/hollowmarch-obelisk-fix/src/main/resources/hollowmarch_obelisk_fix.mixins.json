@@ -6,8 +6,7 @@
   "mixins": [
     "SeaObeliskLogicMixin",
     "TravelerObeliskLogicMixin",
-    "LevitationLogicMixin",
-    "LevelOutputSignalMixin"
+    "LevitationLogicMixin"
   ],
   "injectors": {
     "defaultRequire": 1

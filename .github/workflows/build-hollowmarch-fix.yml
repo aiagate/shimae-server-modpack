@@ -55,11 +55,9 @@ jobs:
             hollowmarch_obelisk_fix.mixins.json \
             com/shimae/hollowmarchfix/HollowmarchObeliskFixMod.class \
             com/shimae/hollowmarchfix/ObeliskScanHelper.class \
-            com/shimae/hollowmarchfix/LevelOutputSignalHelper.class \
             com/shimae/hollowmarchfix/mixin/SeaObeliskLogicMixin.class \
             com/shimae/hollowmarchfix/mixin/TravelerObeliskLogicMixin.class \
-            com/shimae/hollowmarchfix/mixin/LevitationLogicMixin.class \
-            com/shimae/hollowmarchfix/mixin/LevelOutputSignalMixin.class
+            com/shimae/hollowmarchfix/mixin/LevitationLogicMixin.class
           do
             grep -Fxq "$entry" "$RUNNER_TEMP/hollowmarch-fix-entries"
           done
@@ -100,6 +98,6 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Shimae Hollowmarch Obelisk Fix (${RELEASE_TAG})" \
-            --notes "Standalone server mod for Minecraft 1.21.1, NeoForge and Hollowmarch 1.3.0." \
+            --notes "Standalone server mod for Minecraft 1.21.1, NeoForge and Hollowmarch 1.4.0. This version only patches obelisk scans." \
             --latest=false \
             -- "$RELEASE_TAG" "$PATCH_JAR" "$PATCH_JAR.sha256"

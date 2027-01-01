@@ -24,7 +24,7 @@ side = "SERVER"
 
 [[dependencies.hollowmarch_obelisk_fix]]
 modId = "hollowmarch"
-versionRange = "[1.3.0,2.0.0)"
+versionRange = "[1.4.0,2.0.0)"
 type = "required"
 ordering = "AFTER"
 side = "SERVER"
