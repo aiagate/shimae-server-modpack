@@ -17,3 +17,6 @@ server.properties
 secrets/
 credentials*
 *.zip
+
+patches/*/build/
+patches/*/.gradle/

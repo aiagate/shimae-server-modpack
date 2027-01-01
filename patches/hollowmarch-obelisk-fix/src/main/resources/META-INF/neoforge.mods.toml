@@ -1,0 +1,30 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${mod_version}"
+displayName = "Shimae Hollowmarch Obelisk Fix"
+
+[[mixins]]
+config = "hollowmarch_obelisk_fix.mixins.json"
+
+[[dependencies.hollowmarch_obelisk_fix]]
+modId = "neoforge"
+versionRange = "[21.1,)"
+type = "required"
+side = "SERVER"
+
+[[dependencies.hollowmarch_obelisk_fix]]
+modId = "minecraft"
+versionRange = "[${minecraft_version}]"
+type = "required"
+side = "SERVER"
+
+[[dependencies.hollowmarch_obelisk_fix]]
+modId = "hollowmarch"
+versionRange = "[1.3.0,2.0.0)"
+type = "required"
+ordering = "AFTER"
+side = "SERVER"

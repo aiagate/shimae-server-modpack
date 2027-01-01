@@ -1,0 +1,105 @@
+name: Build Hollowmarch Obelisk Fix
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'New standalone release tag (main only; leave blank for artifact only)'
+        type: string
+        default: ''
+  push:
+    paths:
+      - 'patches/hollowmarch-obelisk-fix/**'
+      - '.github/workflows/build-hollowmarch-fix.yml'
+  pull_request:
+    paths:
+      - 'patches/hollowmarch-obelisk-fix/**'
+      - '.github/workflows/build-hollowmarch-fix.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      jar: ${{ steps.verify.outputs.jar }}
+    defaults:
+      run:
+        working-directory: patches/hollowmarch-obelisk-fix
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@ad2b38190b15e4d6bdf0c97fb4fca8412226d287 # v5.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '8.14.3'
+      - name: Test and build the patch
+        run: gradle clean test build
+      - name: Verify JAR and record SHA-256
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd build/libs
+          jars=(shimae-hollowmarch-fix-*.jar)
+          [[ ${#jars[@]} -eq 1 && -f "${jars[0]}" ]]
+          artifact=${jars[0]}
+          jar tf "$artifact" | tee "$RUNNER_TEMP/hollowmarch-fix-entries"
+          for entry in \
+            META-INF/neoforge.mods.toml \
+            hollowmarch_obelisk_fix.mixins.json \
+            com/shimae/hollowmarchfix/HollowmarchObeliskFixMod.class \
+            com/shimae/hollowmarchfix/ObeliskScanHelper.class \
+            com/shimae/hollowmarchfix/LevelOutputSignalHelper.class \
+            com/shimae/hollowmarchfix/mixin/SeaObeliskLogicMixin.class \
+            com/shimae/hollowmarchfix/mixin/TravelerObeliskLogicMixin.class \
+            com/shimae/hollowmarchfix/mixin/LevitationLogicMixin.class \
+            com/shimae/hollowmarchfix/mixin/LevelOutputSignalMixin.class
+          do
+            grep -Fxq "$entry" "$RUNNER_TEMP/hollowmarch-fix-entries"
+          done
+          if grep -Eq '^com/overyourhead/hollowmarch/|\.jar$' "$RUNNER_TEMP/hollowmarch-fix-entries"; then
+            echo "The patch JAR contains bundled dependencies." >&2
+            exit 1
+          fi
+          sha256sum "$artifact" | tee "$artifact.sha256"
+          echo "jar=$artifact" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shimae-hollowmarch-fix
+          if-no-files-found: error
+          path: |
+            patches/hollowmarch-obelisk-fix/build/libs/${{ steps.verify.outputs.jar }}
+            patches/hollowmarch-obelisk-fix/build/libs/${{ steps.verify.outputs.jar }}.sha256
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: shimae-hollowmarch-fix
+      - name: Publish standalone release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          PATCH_JAR: ${{ needs.build.outputs.jar }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c "$PATCH_JAR.sha256"
+          gh release create \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Shimae Hollowmarch Obelisk Fix (${RELEASE_TAG})" \
+            --notes "Standalone server mod for Minecraft 1.21.1, NeoForge and Hollowmarch 1.3.0." \
+            --latest=false \
+            -- "$RELEASE_TAG" "$PATCH_JAR" "$PATCH_JAR.sha256"

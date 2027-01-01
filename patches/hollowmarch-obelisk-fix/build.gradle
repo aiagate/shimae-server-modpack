@@ -1,0 +1,87 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+group = 'com.shimae'
+version = mod_version
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+neoForge {
+    version = neo_version
+    addModdingDependenciesTo sourceSets.test
+}
+
+def hollowmarchUrl = 'https://mediafilez.forgecdn.net/files/8352/115/hollowmarch-1.3.0-mc1.21.1-neoforge.jar'
+def hollowmarchSha256 = '34fa41e84baf98412ff2bcb389fd7bba870594ffc4204dc99a33d86278608d85'
+def hollowmarchJar = layout.buildDirectory.file('dependencies/hollowmarch-1.3.0.jar')
+def downloadHollowmarch = tasks.register('downloadHollowmarch') {
+    inputs.property('url', hollowmarchUrl)
+    inputs.property('sha256', hollowmarchSha256)
+    outputs.file(hollowmarchJar)
+
+    doLast {
+        def destination = hollowmarchJar.get().asFile.toPath()
+        def temporaryFile = Files.createTempFile(destination.parent, 'hollowmarch-', '.download')
+        try {
+            def connection = URI.create(hollowmarchUrl).toURL().openConnection()
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 30_000
+            connection.inputStream.withCloseable { stream ->
+                Files.copy(stream, temporaryFile, StandardCopyOption.REPLACE_EXISTING)
+            }
+            def actual = HexFormat.of().formatHex(
+                MessageDigest.getInstance('SHA-256').digest(Files.readAllBytes(temporaryFile))
+            )
+            if (actual != hollowmarchSha256) {
+                throw new GradleException("Hollowmarch SHA-256 mismatch: expected ${hollowmarchSha256}, got ${actual}")
+            }
+            Files.move(temporaryFile, destination, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temporaryFile)
+        }
+    }
+}
+
+configurations {
+    mockitoAgent {
+        transitive = false
+    }
+}
+
+dependencies {
+    compileOnly files(downloadHollowmarch)
+    testImplementation files(downloadHollowmarch)
+    testImplementation platform('org.junit:junit-bom:5.12.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'org.ow2.asm:asm-tree:9.8'
+    testImplementation 'org.mockito:mockito-core:5.18.0'
+    mockitoAgent 'org.mockito:mockito-core:5.18.0'
+}
+
+tasks.named('processResources', ProcessResources) {
+    def metadata = [mod_id: mod_id, mod_version: mod_version, minecraft_version: minecraft_version]
+    inputs.properties(metadata)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(metadata)
+    }
+}
+
+tasks.named('jar', Jar) {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    jvmArgumentProviders.add({ ["-javaagent:${configurations.mockitoAgent.singleFile}"] } as CommandLineArgumentProvider)
+}

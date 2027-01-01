@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "compatibilityLevel": "JAVA_21",
+  "package": "com.shimae.hollowmarchfix.mixin",
+  "mixins": [
+    "SeaObeliskLogicMixin",
+    "TravelerObeliskLogicMixin",
+    "LevitationLogicMixin",
+    "LevelOutputSignalMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
